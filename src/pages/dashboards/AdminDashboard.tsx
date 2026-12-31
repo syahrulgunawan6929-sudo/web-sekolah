@@ -1062,7 +1062,7 @@ function AcademicDataManager({
                   src={teacherPhotoUrl}
                   alt={name || 'Pratinjau foto guru'}
                   fallbackLabel="Foto"
-                  className="w-full h-full object-cover object-top"
+                  className="w-full h-full object-contain object-center"
                 />
               </div>
               <div className="flex-1 min-w-0">
@@ -1107,7 +1107,7 @@ function AcademicDataManager({
                           src={t.photoUrl}
                           alt={t.fullName}
                           fallbackLabel=""
-                          className="w-full h-full object-cover object-top"
+                          className="w-full h-full object-contain object-center"
                         />
                       </div>
                       <div className="min-w-0">

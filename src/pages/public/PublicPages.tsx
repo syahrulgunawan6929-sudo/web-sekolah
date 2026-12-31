@@ -140,12 +140,12 @@ export function GuruPage({ teachers }: { teachers: Teacher[] }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {filtered.map((teacher) => (
             <article key={teacher.id} className="border border-[#dde6e1] bg-white flex flex-col">
-              <div className="aspect-[4/3] bg-[#e9f2ed] overflow-hidden">
+              <div className="aspect-[3/4] bg-[#f7faf8] border-b border-[#dde6e1] overflow-hidden flex items-center justify-center">
                 <SafeImage
                   src={teacher.photoUrl}
                   alt={teacher.fullName}
                   fallbackLabel={teacher.position}
-                  className="w-full h-full object-cover object-top"
+                  className="w-full h-full object-contain object-center"
                 />
               </div>
               <div className="p-4 flex-1 flex flex-col">
