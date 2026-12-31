@@ -11,7 +11,9 @@ import firebaseConfig from '../../firebase-applet-config.json';
 import type { UserAccount } from '../types/school';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const databaseId = firebaseConfig.firestoreDatabaseId;
+export const db =
+  !databaseId || databaseId === '(default)' ? getFirestore(app) : getFirestore(app, databaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
