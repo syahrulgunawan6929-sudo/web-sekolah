@@ -44,18 +44,18 @@ export function SchoolEmblem({
     };
   }, [logoUrl]);
 
-  const dim = size === 'sm' ? 'w-8 h-8' : size === 'lg' ? 'w-12 h-12' : 'w-9 h-9';
+  const dim = size === 'sm' ? 'w-10 h-10' : size === 'lg' ? 'w-16 h-16' : 'w-12 h-12';
 
   if (resolvedSrc && !imgFailed) {
     return (
       <span
-        className={`${dim} inline-flex items-center justify-center bg-white border border-[#dde6e1] p-0.5 shrink-0 overflow-hidden`}
+        className={`${dim} inline-flex items-center justify-center rounded-full bg-white shrink-0 overflow-hidden`}
       >
         <img
           src={resolvedSrc}
           alt={`Logo ${schoolName}`}
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-contain"
+          className="w-full h-full object-contain rounded-full"
         />
       </span>
     );
@@ -63,10 +63,10 @@ export function SchoolEmblem({
 
   return (
     <span
-      className={`${dim} inline-flex items-center justify-center bg-[#0f5132] text-white shrink-0`}
+      className={`${dim} inline-flex items-center justify-center rounded-full bg-[#0f5132] text-white shrink-0`}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6">
+      <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.6">
         <path d="M12 3L4 8.5V19.5H20V8.5L12 3Z" />
         <path d="M9 19.5V13.5C9 12.1 10.34 11 12 11C13.66 11 15 12.1 15 13.5V19.5" />
         <circle cx="12" cy="7.5" r="1.2" />
@@ -106,12 +106,12 @@ export function PublicLayout({ settings, children }: PublicLayoutProps) {
       </a>
 
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-[#dde6e1]">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
           <Link
             to="/"
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2"
+            className="flex items-center gap-3 whitespace-nowrap shrink-0 focus-visible:outline-2"
           >
-            <SchoolEmblem size="sm" logoUrl={settings.logoUrl} schoolName={settings.schoolName} />
+            <SchoolEmblem size="md" logoUrl={settings.logoUrl} schoolName={settings.schoolName} />
             <span className="font-serif text-[17px] font-semibold tracking-tight text-[#0f5132]">
               {settings.schoolName || 'SD AL MARHAMAH'}
             </span>
