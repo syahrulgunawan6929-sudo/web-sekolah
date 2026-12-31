@@ -127,7 +127,7 @@ service cloud.firestore {
 
     function isValidSetting(d) {
       return d.keys().hasAll(['id', 'schoolName', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
-        d.keys().hasOnly(['id', 'schoolName', 'tagline', 'npsn', 'accreditation', 'address', 'phone', 'email', 'serviceHours', 'principalName', 'principalMessage', 'vision', 'mission', 'studentCount', 'teacherCount', 'classCount', 'achievementCount', 'ppdbInfo', 'ppdbSchedule', 'logoUrl', 'principalPhotoUrl', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'schoolName', 'tagline', 'npsn', 'accreditation', 'address', 'phone', 'email', 'serviceHours', 'principalName', 'principalMessage', 'vision', 'mission', 'studentCount', 'teacherCount', 'classCount', 'achievementCount', 'ppdbInfo', 'ppdbSchedule', 'featuredPrograms', 'logoUrl', 'principalPhotoUrl', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
         isStandardMeta(d) &&
         d.schoolName is string && d.schoolName.size() <= 160 &&
         (!('tagline' in d) || (d.tagline is string && d.tagline.size() <= 240)) &&
@@ -143,6 +143,7 @@ service cloud.firestore {
         (!('mission' in d) || (d.mission is string && d.mission.size() <= 2000)) &&
         (!('ppdbInfo' in d) || (d.ppdbInfo is string && d.ppdbInfo.size() <= 2500)) &&
         (!('ppdbSchedule' in d) || (d.ppdbSchedule is string && d.ppdbSchedule.size() <= 1500)) &&
+        (!('featuredPrograms' in d) || (d.featuredPrograms is list && d.featuredPrograms.size() <= 12)) &&
         (!('logoUrl' in d) || isValidResourceUrlOrEmpty(d.logoUrl) || isValidMediaUrlOrEmpty(d.logoUrl)) &&
         (!('principalPhotoUrl' in d) || isValidResourceUrlOrEmpty(d.principalPhotoUrl) || isValidMediaUrlOrEmpty(d.principalPhotoUrl)) &&
         d.status in ['active', 'inactive'];

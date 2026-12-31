@@ -219,9 +219,11 @@ export function PublicLayout({ settings, children }: PublicLayoutProps) {
                   )}
                 </div>
               </div>
-              <p className="text-sm text-white/80 leading-relaxed max-w-md">
-                {settings.tagline}
-              </p>
+              {settings.tagline && (
+                <p className="text-sm text-white/80 leading-relaxed max-w-md">
+                  {settings.tagline}
+                </p>
+              )}
             </div>
 
             <div className="md:col-span-3">

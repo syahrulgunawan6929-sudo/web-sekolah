@@ -10,7 +10,6 @@ import {
 import { SafeImage } from '../../components/SafeImage';
 import {
   ACHIEVEMENTS_LIST,
-  FEATURED_PROGRAMS,
   SCHOOL_IMAGES,
 } from '../../data/fallbackPublicData';
 import { formatIndonesianDate } from '../../lib/validation';
@@ -56,10 +55,11 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
               <h1 className="font-serif text-[clamp(2rem,4vw,3.35rem)] font-semibold leading-[1.15] tracking-tight text-white mb-5">
                 {settings.schoolName}
               </h1>
-              <p className="text-base sm:text-lg text-white/85 leading-relaxed max-w-2xl mb-8">
-                {settings.tagline}. Mendampingi peserta didik tumbuh dalam adab Islami, kecintaan
-                pada Al-Qur’an, serta literasi dan sains dasar di lingkungan yang aman dan hangat.
-              </p>
+              {settings.tagline && (
+                <p className="text-base sm:text-lg text-white/85 leading-relaxed max-w-2xl mb-8">
+                  {settings.tagline}
+                </p>
+              )}
               <div className="flex flex-wrap gap-3">
                 <Link
                   to="/ppdb"
@@ -323,19 +323,25 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
             Program Unggulan Sekolah
           </h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {FEATURED_PROGRAMS.map((prog) => (
-            <div key={prog.number} className="pt-5 border-t-2 border-[#0f5132]">
-              <p className="font-mono text-xs text-[#0f5132] font-medium mb-2 tabular-nums">
-                {prog.number}
-              </p>
-              <h3 className="font-serif text-lg font-semibold text-[#111c16] mb-2">
-                {prog.title}
-              </h3>
-              <p className="text-sm text-[#4a5d52] leading-relaxed">{prog.description}</p>
-            </div>
-          ))}
-        </div>
+        {(settings.featuredPrograms || []).length === 0 ? (
+          <div className="bg-[#f7faf8] border border-[#dde6e1] p-10 text-center text-sm text-[#4a5d52]">
+            Belum ada program unggulan yang ditambahkan. Admin dapat mengisinya melalui Dashboard Admin → Profil Sekolah.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {(settings.featuredPrograms || []).map((prog, idx) => (
+              <div key={`${prog.number}-${idx}`} className="pt-5 border-t-2 border-[#0f5132]">
+                <p className="font-mono text-xs text-[#0f5132] font-medium mb-2 tabular-nums">
+                  {prog.number || String(idx + 1).padStart(2, '0')}
+                </p>
+                <h3 className="font-serif text-lg font-semibold text-[#111c16] mb-2">
+                  {prog.title}
+                </h3>
+                <p className="text-sm text-[#4a5d52] leading-relaxed">{prog.description}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 6. Prestasi Siswa */}

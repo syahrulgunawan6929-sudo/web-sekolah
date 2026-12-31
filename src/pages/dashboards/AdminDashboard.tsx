@@ -13,6 +13,7 @@ import {
   Link2,
   MessageSquare,
   Pencil,
+  Plus,
   Search,
   Settings,
   Trash2,
@@ -58,7 +59,6 @@ import { PpdbAdminModule } from '../../components/dashboard/PpdbAdminModule';
 import { FileUploadField } from '../../components/shared/FileUploadField';
 import { SchoolEmblem } from '../../components/PublicLayout';
 import { SafeImage } from '../../components/SafeImage';
-import { SCHOOL_IMAGES } from '../../data/fallbackPublicData';
 import {
   NEWS_STATUS_LABELS,
   UserRole,
@@ -66,6 +66,7 @@ import {
   type Album,
   type Announcement,
   type Book,
+  type FeaturedProgram,
   type ForumReport,
   type GalleryItem,
   type NewsArticle,
@@ -1512,6 +1513,9 @@ function SchoolSettingsEditor({
   );
   const [ppdbInfo, setPpdbInfo] = useState(settings?.ppdbInfo || '');
   const [ppdbSchedule, setPpdbSchedule] = useState(settings?.ppdbSchedule || '');
+  const [featuredPrograms, setFeaturedPrograms] = useState<FeaturedProgram[]>(
+    settings?.featuredPrograms || [],
+  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
@@ -1538,6 +1542,7 @@ function SchoolSettingsEditor({
     setAchievementCount(String(settings.achievementCount ?? 0));
     setPpdbInfo(settings.ppdbInfo || '');
     setPpdbSchedule(settings.ppdbSchedule || '');
+    setFeaturedPrograms(Array.isArray(settings.featuredPrograms) ? settings.featuredPrograms : []);
   }, [settings]);
 
   const clampCount = (raw: string) => Math.max(0, Math.min(99999, Math.floor(Number(raw) || 0)));
@@ -1589,6 +1594,14 @@ function SchoolSettingsEditor({
         achievementCount: clampCount(achievementCount),
         ppdbInfo: sanitizeMultiline(ppdbInfo, 2500),
         ppdbSchedule: sanitizeMultiline(ppdbSchedule, 1500),
+        featuredPrograms: featuredPrograms
+          .map((p, idx) => ({
+            number: sanitizeText(p.number || String(idx + 1).padStart(2, '0'), 10),
+            title: sanitizeText(p.title, 120),
+            description: sanitizeMultiline(p.description, 500),
+          }))
+          .filter((p) => p.title.length > 0)
+          .slice(0, 12),
         status: 'active',
         createdAt: settings?.createdAt || serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1824,7 +1837,7 @@ function SchoolSettingsEditor({
             <div className="flex flex-col items-center gap-1.5 shrink-0">
               <div className="w-20 h-24 border border-[#dde6e1] bg-[#f7faf8] overflow-hidden">
                 <SafeImage
-                  src={principalPhotoUrl || SCHOOL_IMAGES.principal}
+                  src={principalPhotoUrl || ''}
                   alt={principalName || 'Foto Kepala Sekolah'}
                   fallbackLabel="Foto Kepsek"
                   className="w-full h-full object-cover object-top"
@@ -1927,6 +1940,113 @@ function SchoolSettingsEditor({
             />
           </div>
         </div>
+      </div>
+
+      {/* 6. Pendidikan Terpadu — Program Unggulan Sekolah */}
+      <div className="bg-white border border-[#dde6e1] p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#eef3f0] pb-2.5">
+          <div>
+            <h2 className="font-serif text-base font-semibold text-[#111c16]">
+              6. Pendidikan Terpadu — Program Unggulan Sekolah
+            </h2>
+            <p className="text-xs text-[#4a5d52] mt-0.5">
+              Daftar ini tampil di bagian Pendidikan Terpadu — Program Unggulan Sekolah pada halaman beranda. Maksimal 12 program.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={featuredPrograms.length >= 12}
+            onClick={() =>
+              setFeaturedPrograms((prev) => [
+                ...prev,
+                {
+                  number: String(prev.length + 1).padStart(2, '0'),
+                  title: '',
+                  description: '',
+                },
+              ])
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0a3a23] disabled:opacity-50 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" /> Tambah Program
+          </button>
+        </div>
+
+        {featuredPrograms.length === 0 ? (
+          <p className="text-xs text-[#4a5d52] py-6 text-center bg-[#f7faf8] border border-[#eef3f0]">
+            Belum ada program unggulan. Klik <strong>+ Tambah Program</strong> untuk mulai mengisi.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {featuredPrograms.map((prog, idx) => (
+              <div key={idx} className="border border-[#dde6e1] bg-[#f7faf8] p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 flex-1">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-medium mb-1">Nomor</label>
+                      <input
+                        maxLength={10}
+                        value={prog.number}
+                        onChange={(e) =>
+                          setFeaturedPrograms((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, number: e.target.value } : item,
+                            ),
+                          )
+                        }
+                        placeholder="01"
+                        className="w-full px-3 py-2 text-sm font-mono border border-[#dde6e1] bg-white tabular-nums"
+                      />
+                    </div>
+                    <div className="sm:col-span-10">
+                      <label className="block text-[11px] font-medium mb-1">Judul Program</label>
+                      <input
+                        maxLength={120}
+                        value={prog.title}
+                        onChange={(e) =>
+                          setFeaturedPrograms((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, title: e.target.value } : item,
+                            ),
+                          )
+                        }
+                        placeholder="Contoh: Tahfidz & Pembiasaan Adab"
+                        className="w-full px-3 py-2 text-sm border border-[#dde6e1] bg-white"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFeaturedPrograms((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                    aria-label={`Hapus program ${prog.title || idx + 1}`}
+                    className="mt-5 p-2 border border-[#e7c9c1] text-[#7a230b] bg-white hover:bg-[#fdf5f2] shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium mb-1">Deskripsi Program</label>
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={prog.description}
+                    onChange={(e) =>
+                      setFeaturedPrograms((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, description: e.target.value } : item,
+                        ),
+                      )
+                    }
+                    placeholder="Jelaskan secara singkat kegiatan atau keunggulan program ini..."
+                    className="w-full px-3 py-2 text-sm border border-[#dde6e1] bg-white"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="flex justify-end">

@@ -15,7 +15,7 @@ export const SCHOOL_IMAGES = {
 export const DEFAULT_SETTINGS: SchoolSetting = {
   id: 'school_profile',
   schoolName: 'SD AL MARHAMAH',
-  tagline: 'Menumbuhkan Generasi Qurani, Berakhlak Mulia, Cerdas, dan Peduli Sesama',
+  tagline: '',
   npsn: '',
   accreditation: '',
   address: '',
@@ -34,36 +34,12 @@ export const DEFAULT_SETTINGS: SchoolSetting = {
   achievementCount: 0,
   ppdbInfo: '',
   ppdbSchedule: '',
+  featuredPrograms: [],
   status: 'active',
   createdBy: 'system',
 };
 
-export const FEATURED_PROGRAMS = [
-  {
-    number: '01',
-    title: 'Tahfidz & Pembiasaan Adab',
-    description:
-      'Program hafalan Juz 30 bertahap, sholat Dhuha berjamaah, dan pembiasaan doa harian yang terintegrasi sepanjang jam sekolah.',
-  },
-  {
-    number: '02',
-    title: 'Literasi & Sains Kontekstual',
-    description:
-      'Pembelajaran aktif berbasis pengamatan alam, membaca kritis, dan numerasi aplikatif yang menumbuhkan rasa ingin tahu.',
-  },
-  {
-    number: '03',
-    title: 'Ekstrakurikuler Ramah Anak',
-    description:
-      'Pilihan kegiatan Pramuka, Panahan, Kaligrafi, Seni Islami, dan Klub Sains untuk menyalurkan bakat dan kerja sama siswa.',
-  },
-  {
-    number: '04',
-    title: 'Sinergi Sekolah & Keluarga',
-    description:
-      'Portal informasi terpisah untuk orang tua dan guru guna memastikan pendampingan belajar anak berjalan selaras.',
-  },
-];
+export const FEATURED_PROGRAMS: { number: string; title: string; description: string }[] = [];
 
 export const ACHIEVEMENTS_LIST: AchievementItem[] = [];
 

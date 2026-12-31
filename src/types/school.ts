@@ -90,6 +90,12 @@ export interface StandardDoc {
   status: string;
 }
 
+export interface FeaturedProgram {
+  number: string;
+  title: string;
+  description: string;
+}
+
 export interface SchoolSetting extends StandardDoc {
   schoolName: string;
   tagline?: string;
@@ -109,6 +115,7 @@ export interface SchoolSetting extends StandardDoc {
   achievementCount?: number;
   ppdbInfo?: string;
   ppdbSchedule?: string;
+  featuredPrograms?: FeaturedProgram[];
   logoUrl?: string;
   principalPhotoUrl?: string;
   status: 'active' | 'inactive';
