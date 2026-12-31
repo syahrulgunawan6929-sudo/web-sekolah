@@ -1,0 +1,6 @@
+{
+  "name": "SD AL MARHAMAH",
+  "description": "Website Resmi & Portal Digital Sekolah Dasar Islam SD AL MARHAMAH berbasis layanan publik dan portal internal lima peran.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,9 @@
+Integrasikan Firebase Authentication (Email/Password dan Google Sign-In) serta Cloud Firestore ke aplikasi ini sebagai backend resmi.
+
+Aturan Autentikasi & Portal Login:
+1. Buat 5 rute/halaman login terpisah untuk: Admin (/login/admin), Kepala Sekolah (/login/kepala-sekolah), Guru (/login/guru), Siswa (/login/siswa), dan Orang Tua/Wali (/login/orang-tua).
+2. DILARANG menyediakan halaman atau tombol pendaftaran mandiri publik (self-registration).
+3. Setelah pengguna berhasil login via Firebase Authentication, sistem wajib memeriksa dokumen pengguna pada koleksi Cloud Firestore `users` berdasarkan UID atau email:
+   - Pastikan atribut `status === 'active'`. Jika `inactive` atau tidak terdaftar di `users`, langsung sign-out dan tampilkan pesan penolakan yang jelas.
+   - Pastikan atribut `role` (`admin`, `kepala_sekolah`, `guru`, `siswa`, `orang_tua`) sesuai dengan halaman login portal yang dipilih. Jika peran berbeda, tolak akses dengan pesan kesalahan yang jelas dan arahkan ke portal yang benar.
+4. Karena Google AI Studio Starter Tier tidak mengaktifkan Firebase Admin SDK sisi server, buat mekanisme aman pada halaman `/login/admin` untuk "Bootstrap Admin Awal" hanya jika koleksi `users` masih kosong, atau tampilkan panduan UID agar Admin pertama dapat didaftarkan sebagai whitelist awal.

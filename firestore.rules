@@ -1,0 +1,903 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Primitive Helpers ──────────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHttpsOrEmpty(val) {
+      return val is string && val.size() <= 600 && (val == '' || val.matches('^https://.+'));
+    }
+
+    function isValidResourceUrlOrEmpty(val) {
+      return val is string && val.size() <= 600 && (
+        val == '' ||
+        val.matches('^https://.+') ||
+        val.matches('^internal-file://[a-zA-Z0-9_\\-]+$')
+      );
+    }
+
+    function isValidResourceUrl(val) {
+      return isValidResourceUrlOrEmpty(val) && val != '';
+    }
+
+    function isValidMediaUrlOrEmpty(val) {
+      return val is string && val.size() <= 600 && (
+        val == '' ||
+        val.matches('^https://.+') ||
+        val.matches('^/src/assets/images/.+')
+      );
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'syahrul.gunawan6929@guru.sd.belajar.id';
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function whitelistPathForCurrentUser() {
+      return /databases/$(database)/documents/users/$(('wl_' + request.auth.token.email.lower().replace('[^a-z0-9]', '_')));
+    }
+
+    function hasActiveUserDoc() {
+      return isSignedIn() && exists(userDocPath()) && get(userDocPath()).data.status == 'active';
+    }
+
+    function userRole() {
+      return hasActiveUserDoc() ? get(userDocPath()).data.role : '';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || userRole() == 'admin';
+    }
+
+    function isKepsek() {
+      return userRole() == 'kepala_sekolah';
+    }
+
+    function isGuru() {
+      return userRole() == 'guru';
+    }
+
+    function isSiswa() {
+      return userRole() == 'siswa';
+    }
+
+    function isOrangTua() {
+      return userRole() == 'orang_tua';
+    }
+
+    function isStaff() {
+      return isAdmin() || isKepsek() || isGuru();
+    }
+
+    function isActiveMember() {
+      return isAdmin() || isKepsek() || isGuru() || isSiswa() || isOrangTua();
+    }
+
+    function isParentOfStudent(studentId) {
+      let linkPath = /databases/$(database)/documents/parent_students/$(request.auth.uid + '__' + studentId);
+      return isOrangTua() && isValidId(studentId) && exists(linkPath) && get(linkPath).data.status == 'active';
+    }
+
+    function isStandardMeta(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 260 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.status is string && data.status.size() <= 40;
+    }
+
+    // ─── Validation Blueprints ──────────────────────────────────────────────
+    function isValidUserDoc(d) {
+      return d.keys().hasAll(['id', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'uid', 'email', 'displayName', 'role', 'status', 'linkedProfileId', 'classId', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.email is string && d.email.size() > 3 && d.email.size() <= 160 &&
+        d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 120 &&
+        d.role in ['admin', 'kepala_sekolah', 'guru', 'siswa', 'orang_tua'] &&
+        d.status in ['active', 'inactive'];
+    }
+
+    function isValidSetting(d) {
+      return d.keys().hasAll(['id', 'schoolName', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'schoolName', 'tagline', 'npsn', 'accreditation', 'address', 'phone', 'email', 'serviceHours', 'principalName', 'principalMessage', 'vision', 'mission', 'studentCount', 'teacherCount', 'classCount', 'achievementCount', 'ppdbInfo', 'ppdbSchedule', 'logoUrl', 'principalPhotoUrl', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.schoolName is string && d.schoolName.size() <= 160 &&
+        (!('tagline' in d) || (d.tagline is string && d.tagline.size() <= 240)) &&
+        (!('npsn' in d) || (d.npsn is string && d.npsn.size() <= 32)) &&
+        (!('accreditation' in d) || (d.accreditation is string && d.accreditation.size() <= 16)) &&
+        (!('address' in d) || (d.address is string && d.address.size() <= 300)) &&
+        (!('phone' in d) || (d.phone is string && d.phone.size() <= 40)) &&
+        (!('email' in d) || (d.email is string && d.email.size() <= 120)) &&
+        (!('serviceHours' in d) || (d.serviceHours is string && d.serviceHours.size() <= 160)) &&
+        (!('principalName' in d) || (d.principalName is string && d.principalName.size() <= 120)) &&
+        (!('principalMessage' in d) || (d.principalMessage is string && d.principalMessage.size() <= 2500)) &&
+        (!('vision' in d) || (d.vision is string && d.vision.size() <= 1000)) &&
+        (!('mission' in d) || (d.mission is string && d.mission.size() <= 2000)) &&
+        (!('ppdbInfo' in d) || (d.ppdbInfo is string && d.ppdbInfo.size() <= 2500)) &&
+        (!('ppdbSchedule' in d) || (d.ppdbSchedule is string && d.ppdbSchedule.size() <= 1500)) &&
+        (!('logoUrl' in d) || isValidResourceUrlOrEmpty(d.logoUrl) || isValidMediaUrlOrEmpty(d.logoUrl)) &&
+        (!('principalPhotoUrl' in d) || isValidResourceUrlOrEmpty(d.principalPhotoUrl) || isValidMediaUrlOrEmpty(d.principalPhotoUrl)) &&
+        d.status in ['active', 'inactive'];
+    }
+
+    function isValidAnnouncement(d) {
+      return d.keys().hasAll(['id', 'title', 'content', 'priority', 'audience', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'title', 'content', 'category', 'priority', 'audience', 'targetClassId', 'attachmentUrl', 'publishDate', 'expiryDate', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 200 &&
+        d.content is string && d.content.size() > 0 && d.content.size() <= 3000 &&
+        d.priority in ['rendah', 'normal', 'penting'] &&
+        d.audience in ['public', 'all', 'guru', 'siswa', 'orang_tua', 'class'] &&
+        d.status in ['active', 'inactive', 'archived'] &&
+        (!('attachmentUrl' in d) || isValidResourceUrlOrEmpty(d.attachmentUrl));
+    }
+
+    function isValidEvent(d) {
+      return d.keys().hasAll(['id', 'title', 'date', 'location', 'audience', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'title', 'date', 'time', 'location', 'description', 'audience', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 200 &&
+        d.date is string && d.date.size() <= 32 &&
+        d.location is string && d.location.size() <= 160 &&
+        d.audience in ['all', 'guru', 'siswa', 'orang_tua'] &&
+        d.status in ['scheduled', 'completed', 'cancelled'];
+    }
+
+    function isValidNews(d) {
+      return d.keys().hasAll(['id', 'title', 'category', 'summary', 'content', 'authorUid', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'title', 'slug', 'category', 'summary', 'content', 'coverUrl', 'authorName', 'authorUid', 'revisionNote', 'publishedAt', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 200 &&
+        d.category is string && d.category.size() <= 64 &&
+        d.summary is string && d.summary.size() <= 500 &&
+        d.content is string && d.content.size() <= 8000 &&
+        d.authorUid is string && d.authorUid.size() <= 128 &&
+        d.status in ['draft', 'pending_approval', 'revision_requested', 'approved', 'published', 'archived'] &&
+        (!('coverUrl' in d) || isValidMediaUrlOrEmpty(d.coverUrl));
+    }
+
+    function isValidDocument(d) {
+      return d.keys().hasAll(['id', 'title', 'category', 'externalUrl', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'title', 'category', 'description', 'externalUrl', 'fileFormat', 'allowedRoles', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 200 &&
+        isValidResourceUrl(d.externalUrl) &&
+        d.status in ['active', 'inactive'] &&
+        (!('allowedRoles' in d) || (d.allowedRoles is list && d.allowedRoles.size() <= 6));
+    }
+
+    function isValidMaterial(d) {
+      return d.keys().hasAll(['id', 'title', 'classId', 'materialType', 'externalUrl', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'title', 'description', 'classId', 'className', 'subjectId', 'subjectName', 'materialType', 'externalUrl', 'teacherUid', 'teacherName', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 200 &&
+        d.materialType in ['pdf', 'video', 'tautan', 'berkas'] &&
+        isValidResourceUrl(d.externalUrl) &&
+        d.status in ['active', 'inactive'];
+    }
+
+    function isValidAssignment(d) {
+      return d.keys().hasAll(['id', 'title', 'instructions', 'classId', 'dueDate', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'title', 'instructions', 'classId', 'className', 'subjectName', 'dueDate', 'referenceUrl', 'teacherUid', 'teacherName', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 200 &&
+        d.instructions is string && d.instructions.size() <= 2000 &&
+        d.status in ['active', 'closed'] &&
+        (!('referenceUrl' in d) || isValidResourceUrlOrEmpty(d.referenceUrl));
+    }
+
+    function isValidSubmission(d) {
+      return d.keys().hasAll(['id', 'assignmentId', 'classId', 'studentUid', 'studentName', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'assignmentId', 'assignmentTitle', 'classId', 'studentId', 'studentUid', 'studentName', 'answerText', 'externalUrl', 'feedback', 'reviewedBy', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.assignmentId is string && d.assignmentId.size() <= 128 &&
+        d.studentUid is string && d.studentUid.size() <= 128 &&
+        d.status in ['submitted', 'reviewed'] &&
+        (!('answerText' in d) || (d.answerText is string && d.answerText.size() <= 2000)) &&
+        (!('externalUrl' in d) || isValidResourceUrlOrEmpty(d.externalUrl)) &&
+        (!('feedback' in d) || (d.feedback is string && d.feedback.size() <= 1000));
+    }
+
+    function isValidBook(d) {
+      return d.keys().hasAll(['id', 'title', 'author', 'category', 'externalUrl', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'title', 'author', 'category', 'year', 'summary', 'externalUrl', 'coverUrl', 'isPublic', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 200 &&
+        isValidResourceUrl(d.externalUrl) &&
+        (!('coverUrl' in d) || isValidMediaUrlOrEmpty(d.coverUrl)) &&
+        d.status in ['active', 'inactive'];
+    }
+
+    function isValidAlbum(d) {
+      return d.keys().hasAll(['id', 'title', 'visibility', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'title', 'description', 'coverUrl', 'eventDate', 'visibility', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 160 &&
+        d.visibility in ['public', 'internal'] &&
+        (!('coverUrl' in d) || isValidMediaUrlOrEmpty(d.coverUrl)) &&
+        d.status in ['active', 'inactive'];
+    }
+
+    function isValidGalleryItem(d) {
+      return d.keys().hasAll(['id', 'albumId', 'title', 'imageUrl', 'visibility', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'albumId', 'title', 'caption', 'imageUrl', 'visibility', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 160 &&
+        isValidMediaUrlOrEmpty(d.imageUrl) && d.imageUrl != '' &&
+        d.visibility in ['public', 'internal'] &&
+        d.status in ['active', 'hidden'];
+    }
+
+    function isValidForumTopic(d) {
+      return d.keys().hasAll(['id', 'forumGroup', 'title', 'body', 'authorUid', 'authorName', 'authorRole', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'forumGroup', 'title', 'body', 'authorUid', 'authorName', 'authorRole', 'commentCount', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.forumGroup in ['guru', 'siswa', 'orang_tua'] &&
+        d.title is string && d.title.size() > 0 && d.title.size() <= 180 &&
+        d.body is string && d.body.size() > 0 && d.body.size() <= 2000 &&
+        d.status in ['active', 'hidden'];
+    }
+
+    function isValidForumComment(d) {
+      return d.keys().hasAll(['id', 'topicId', 'forumGroup', 'body', 'authorUid', 'authorName', 'authorRole', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'topicId', 'forumGroup', 'body', 'authorUid', 'authorName', 'authorRole', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.forumGroup in ['guru', 'siswa', 'orang_tua'] &&
+        d.body is string && d.body.size() > 0 && d.body.size() <= 1200 &&
+        d.status in ['active', 'hidden'];
+    }
+
+    function isValidForumReport(d) {
+      return d.keys().hasAll(['id', 'targetType', 'targetId', 'forumGroup', 'reason', 'reporterUid', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'targetType', 'targetId', 'topicId', 'forumGroup', 'targetExcerpt', 'reason', 'reporterUid', 'reporterName', 'reporterRole', 'moderationNote', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.targetType in ['topic', 'comment'] &&
+        d.forumGroup in ['guru', 'siswa', 'orang_tua'] &&
+        d.reason is string && d.reason.size() > 0 && d.reason.size() <= 500 &&
+        d.status in ['open', 'hidden_content', 'dismissed'];
+    }
+
+    function isValidActivityLog(d) {
+      return d.keys().hasAll(['id', 'action', 'module', 'description', 'actorUid', 'actorRole', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'action', 'module', 'description', 'actorUid', 'actorName', 'actorRole', 'targetId', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.action is string && d.action.size() <= 120 &&
+        d.description is string && d.description.size() <= 500 &&
+        d.status == 'recorded';
+    }
+
+    function isValidParentStudent(d) {
+      return d.keys().hasAll(['id', 'parentId', 'parentUserUid', 'studentId', 'relationType', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'parentId', 'parentUserUid', 'studentId', 'studentClassId', 'relationType', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        isValidId(d.parentId) &&
+        isValidId(d.studentId) &&
+        d.relationType in ['ayah', 'ibu', 'wali'] &&
+        d.status in ['active', 'inactive'];
+    }
+
+    // ─── System Sentinels ───────────────────────────────────────────────────
+    match /system/{sentinelId} {
+      allow get: if isValidId(sentinelId) && isSignedIn() && sentinelId in ['bootstrap', 'demo_seeded'];
+      allow create: if isValidId(sentinelId) && isVerified() && (
+        (sentinelId == 'bootstrap' && isBootstrappedAdmin() &&
+          !exists(/databases/$(database)/documents/system/bootstrap) &&
+          incoming().initialized == true && incoming().adminUid == request.auth.uid && incoming().updatedAt == request.time) ||
+        (sentinelId == 'demo_seeded' && isAdmin() && incoming().seeded == true && incoming().updatedAt == request.time)
+      );
+      allow update: if isValidId(sentinelId) && isAdmin() && incoming().updatedAt == request.time;
+    }
+
+    // ─── Settings (Public school profile) ───────────────────────────────────
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'school_profile';
+      allow list: if isAdmin() || isKepsek();
+      allow create: if isValidId(settingId) && isAdmin() && isValidSetting(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() && isValidSetting(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ─── Users Whitelist ────────────────────────────────────────────────────
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (
+        userId == request.auth.uid ||
+        isAdmin() ||
+        isKepsek() ||
+        (isVerified() && existing().email == request.auth.token.email)
+      );
+      allow list: if isAdmin() || isKepsek() || (isVerified() && existing().email == request.auth.token.email);
+      allow create: if isValidId(userId) && isSignedIn() && isValidUserDoc(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        // STRICT owner-only bootstrap: ONLY verified owner email can create initial admin doc
+        (userId == request.auth.uid && isBootstrappedAdmin() &&
+          incoming().role == 'admin' && incoming().status == 'active' &&
+          incoming().email == request.auth.token.email && incoming().createdBy == request.auth.uid) ||
+        // STRICT whitelist claim: ONLY if Admin pre-registered a matching active whitelist doc
+        // and user cannot alter role, status, linkedProfileId, or classId
+        (userId == request.auth.uid && isVerified() &&
+          exists(whitelistPathForCurrentUser()) &&
+          get(whitelistPathForCurrentUser()).data.status == 'active' &&
+          get(whitelistPathForCurrentUser()).data.role != 'admin' &&
+          incoming().email == request.auth.token.email &&
+          incoming().uid == request.auth.uid &&
+          incoming().role == get(whitelistPathForCurrentUser()).data.role &&
+          incoming().status == 'active' &&
+          (!('linkedProfileId' in incoming()) || incoming().linkedProfileId == get(whitelistPathForCurrentUser()).data.get('linkedProfileId', '')) &&
+          (!('classId' in incoming()) || incoming().classId == get(whitelistPathForCurrentUser()).data.get('classId', '')) &&
+          incoming().createdBy == request.auth.uid)
+      );
+      allow update: if isValidId(userId) && isAdmin() && isValidUserDoc(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ─── Roles & Permissions ────────────────────────────────────────────────
+    match /roles/{roleId} {
+      allow get, list: if isActiveMember();
+      allow create, update: if isValidId(roleId) && isAdmin() && isStandardMeta(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /permissions/{permissionId} {
+      allow get, list: if isAdmin() || isKepsek();
+      allow create, update: if isValidId(permissionId) && isAdmin() && isStandardMeta(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ─── Activity Logs (Immutable Append-Only) ──────────────────────────────
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || isKepsek());
+      allow list: if isAdmin() || isKepsek();
+      allow create: if isValidId(logId) && isActiveMember() && isValidActivityLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ─── Teachers (Public directory subset) ─────────────────────────────────
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && ((existing().isPublic == true && existing().status == 'active') || isStaff());
+      allow list: if (existing().isPublic == true && existing().status == 'active') || isStaff();
+      allow create: if isValidId(teacherId) && isAdmin() && isStandardMeta(incoming()) &&
+        (!('photoUrl' in incoming()) || isValidResourceUrlOrEmpty(incoming().photoUrl) || isValidMediaUrlOrEmpty(incoming().photoUrl)) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(teacherId) && isAdmin() && isStandardMeta(incoming()) &&
+        (!('photoUrl' in incoming()) || isValidResourceUrlOrEmpty(incoming().photoUrl) || isValidMediaUrlOrEmpty(incoming().photoUrl)) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    // ─── Students (Strict Parent-Student & Role Isolation) ──────────────────
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && (
+        isStaff() ||
+        existing().userUid == request.auth.uid ||
+        isParentOfStudent(studentId)
+      );
+      allow list: if isStaff() || (isSiswa() && existing().userUid == request.auth.uid);
+      allow create: if isValidId(studentId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(studentId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    // ─── Parents ────────────────────────────────────────────────────────────
+    match /parents/{parentId} {
+      allow get: if isValidId(parentId) && (isAdmin() || isKepsek() || existing().userUid == request.auth.uid);
+      allow list: if isAdmin() || isKepsek() || (isOrangTua() && existing().userUid == request.auth.uid);
+      allow create: if isValidId(parentId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(parentId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(parentId) && isAdmin();
+    }
+
+    // ─── Parent-Student Links (ID-based authorization master) ───────────────
+    match /parent_students/{linkId} {
+      allow get: if isValidId(linkId) && (isAdmin() || isKepsek() || (isOrangTua() && existing().parentUserUid == request.auth.uid));
+      allow list: if isAdmin() || isKepsek() || (isOrangTua() && existing().parentUserUid == request.auth.uid);
+      allow create: if isValidId(linkId) && isAdmin() && isValidParentStudent(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(linkId) && isAdmin() && isValidParentStudent(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(linkId) && isAdmin();
+    }
+
+    // ─── Academic Years, Classes, Enrollments, Subjects ─────────────────────
+    match /academic_years/{yearId} {
+      allow get, list: if isActiveMember();
+      allow create, update: if isValidId(yearId) && isAdmin() && isStandardMeta(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(yearId) && isAdmin();
+    }
+
+    match /classes/{classId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(classId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(classId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(classId) && isAdmin();
+    }
+
+    match /enrollments/{enrollmentId} {
+      allow get, list: if isStaff() || (isSiswa() && existing().studentId == get(userDocPath()).data.linkedProfileId);
+      allow create: if isValidId(enrollmentId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(enrollmentId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(enrollmentId) && isAdmin();
+    }
+
+    match /subjects/{subjectId} {
+      allow get, list: if isActiveMember();
+      allow create: if isValidId(subjectId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(subjectId) && isAdmin() && isStandardMeta(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(subjectId) && isAdmin();
+    }
+
+    // ─── Announcements & Read Receipts ──────────────────────────────────────
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (
+        (existing().audience == 'public' && existing().status == 'active') ||
+        isStaff() ||
+        (isActiveMember() && existing().status == 'active' && existing().audience in ['public', 'all', 'class', userRole()])
+      );
+      allow list: if (existing().audience == 'public' && existing().status == 'active') ||
+        isStaff() ||
+        (isActiveMember() && existing().status == 'active' && existing().audience in ['public', 'all', 'class', userRole()]);
+      allow create: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    match /announcement_reads/{readId} {
+      allow get: if isValidId(readId) && isActiveMember() && (existing().userUid == request.auth.uid || isAdmin() || isKepsek());
+      allow list: if isActiveMember() && (existing().userUid == request.auth.uid || isAdmin() || isKepsek());
+      allow create: if isValidId(readId) && isActiveMember() &&
+        incoming().userUid == request.auth.uid &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().status == 'read' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ─── Events ─────────────────────────────────────────────────────────────
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (isStaff() || (isActiveMember() && existing().audience in ['all', userRole()]));
+      allow list: if isStaff() || (isActiveMember() && existing().audience in ['all', userRole()]);
+      allow create: if isValidId(eventId) && isAdmin() && isValidEvent(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId) && isAdmin() && isValidEvent(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // ─── News (Strict Editorial Workflow) ───────────────────────────────────
+    match /news/{newsId} {
+      allow get: if isValidId(newsId) && (
+        existing().status == 'published' ||
+        isAdmin() ||
+        isKepsek() ||
+        (isGuru() && existing().authorUid == request.auth.uid)
+      );
+      allow list: if existing().status == 'published' ||
+        isAdmin() ||
+        isKepsek() ||
+        (isGuru() && existing().authorUid == request.auth.uid);
+      allow create: if isValidId(newsId) && isValidNews(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (isGuru() && incoming().status in ['draft', 'pending_approval'])
+      );
+      allow update: if isValidId(newsId) && isValidNews(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (isGuru() &&
+          existing().authorUid == request.auth.uid &&
+          existing().status in ['draft', 'revision_requested'] &&
+          incoming().status in ['draft', 'pending_approval'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'slug', 'category', 'summary', 'content', 'coverUrl', 'status', 'updatedAt']))
+      );
+      allow delete: if isValidId(newsId) && isAdmin();
+    }
+
+    // ─── Documents (External PDF repository) ────────────────────────────────
+    match /documents/{documentId} {
+      allow get: if isValidId(documentId) && isActiveMember() && (
+        isAdmin() || isKepsek() ||
+        (existing().status == 'active' && (
+          !('allowedRoles' in existing()) ||
+          existing().allowedRoles.size() == 0 ||
+          userRole() in existing().allowedRoles
+        ))
+      );
+      allow list: if isActiveMember() && (
+        isAdmin() || isKepsek() ||
+        (existing().status == 'active' && userRole() in existing().allowedRoles)
+      );
+      allow create: if isValidId(documentId) && isAdmin() && isValidDocument(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(documentId) && isAdmin() && isValidDocument(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(documentId) && isAdmin();
+    }
+
+    // ─── E-Learning: Materials, Assignments, Submissions ────────────────────
+    match /materials/{materialId} {
+      allow get, list: if isActiveMember() && (isStaff() || existing().status == 'active');
+      allow create: if isValidId(materialId) && (isAdmin() || isGuru()) && isValidMaterial(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        (!('teacherUid' in incoming()) || incoming().teacherUid == request.auth.uid) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(materialId) && isValidMaterial(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        isAdmin() || (isGuru() && existing().createdBy == request.auth.uid)
+      );
+      allow delete: if isValidId(materialId) && (isAdmin() || (isGuru() && existing().createdBy == request.auth.uid));
+    }
+
+    match /assignments/{assignmentId} {
+      allow get, list: if isActiveMember() && (isStaff() || existing().status == 'active' || existing().status == 'closed');
+      allow create: if isValidId(assignmentId) && (isAdmin() || isGuru()) && isValidAssignment(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        (!('teacherUid' in incoming()) || incoming().teacherUid == request.auth.uid) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(assignmentId) && isValidAssignment(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        isAdmin() || (isGuru() && existing().createdBy == request.auth.uid)
+      );
+      allow delete: if isValidId(assignmentId) && (isAdmin() || (isGuru() && existing().createdBy == request.auth.uid));
+    }
+
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (
+        isStaff() ||
+        existing().studentUid == request.auth.uid ||
+        isParentOfStudent(existing().studentId)
+      );
+      allow list: if isStaff() ||
+        (isSiswa() && existing().studentUid == request.auth.uid) ||
+        (isOrangTua() && isParentOfStudent(existing().studentId));
+      allow create: if isValidId(submissionId) && isSiswa() && isValidSubmission(incoming()) &&
+        incoming().studentUid == request.auth.uid &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        (!('feedback' in incoming()) || incoming().feedback == '') &&
+        (!('reviewedBy' in incoming()) || incoming().reviewedBy == '') &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(submissionId) && isValidSubmission(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().studentUid == existing().studentUid &&
+        incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (isGuru() &&
+          incoming().reviewedBy == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['feedback', 'reviewedBy', 'status', 'updatedAt'])) ||
+        (isSiswa() && existing().studentUid == request.auth.uid && existing().status == 'submitted' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['answerText', 'externalUrl', 'updatedAt']))
+      );
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    // ─── Digital Library Books ──────────────────────────────────────────────
+    match /books/{bookId} {
+      allow get: if isValidId(bookId) && ((existing().isPublic == true && existing().status == 'active') || isActiveMember());
+      allow list: if (existing().isPublic == true && existing().status == 'active') || isActiveMember();
+      allow create: if isValidId(bookId) && isAdmin() && isValidBook(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookId) && isAdmin() && isValidBook(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(bookId) && isAdmin();
+    }
+
+    // ─── Gallery Albums & Items ─────────────────────────────────────────────
+    match /albums/{albumId} {
+      allow get: if isValidId(albumId) && ((existing().visibility == 'public' && existing().status == 'active') || isActiveMember());
+      allow list: if (existing().visibility == 'public' && existing().status == 'active') || isActiveMember();
+      allow create: if isValidId(albumId) && isAdmin() && isValidAlbum(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(albumId) && isAdmin() && isValidAlbum(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(albumId) && isAdmin();
+    }
+
+    match /gallery_items/{itemId} {
+      allow get: if isValidId(itemId) && ((existing().visibility == 'public' && existing().status == 'active') || isActiveMember());
+      allow list: if (existing().visibility == 'public' && existing().status == 'active') || isActiveMember();
+      allow create: if isValidId(itemId) && isAdmin() && isValidGalleryItem(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isAdmin() && isValidGalleryItem(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // ─── Segregated Forums & Moderation Reports ─────────────────────────────
+    match /forum_topics/{topicId} {
+      allow get: if isValidId(topicId) && (
+        isAdmin() || isKepsek() ||
+        (existing().status == 'active' && existing().forumGroup == userRole())
+      );
+      allow list: if isAdmin() || isKepsek() ||
+        (existing().status == 'active' && existing().forumGroup == userRole());
+      allow create: if isValidId(topicId) && isActiveMember() && isValidForumTopic(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().forumGroup == userRole());
+      allow update: if isValidId(topicId) && isValidForumTopic(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (isActiveMember() && existing().forumGroup == userRole() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'updatedAt']) &&
+          incoming().commentCount is int && (
+            (!('commentCount' in existing()) && incoming().commentCount == 1) ||
+            ('commentCount' in existing() && incoming().commentCount == existing().commentCount + 1)
+          ))
+      );
+      allow delete: if isValidId(topicId) && isAdmin();
+    }
+
+    match /forum_comments/{commentId} {
+      allow get: if isValidId(commentId) && (
+        isAdmin() || isKepsek() ||
+        (existing().status == 'active' && existing().forumGroup == userRole())
+      );
+      allow list: if isAdmin() || isKepsek() ||
+        (existing().status == 'active' && existing().forumGroup == userRole());
+      allow create: if isValidId(commentId) && isActiveMember() && isValidForumComment(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().forumGroup == userRole());
+      allow update: if isValidId(commentId) && isAdmin() && isValidForumComment(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(commentId) && isAdmin();
+    }
+
+    match /forum_reports/{reportId} {
+      allow get, list: if isAdmin() || isKepsek();
+      allow create: if isValidId(reportId) && isActiveMember() && isValidForumReport(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().forumGroup == userRole());
+      allow update: if isValidId(reportId) && isAdmin() && isValidForumReport(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // ─── PPDB Online (Split Collection: Private PII + Public Receipt) ───────
+    function isValidPpdbId(id) {
+      return id is string && id.size() <= 48 && id.matches('^PPDB-[0-9]{4}-[A-Z0-9]{6,10}$');
+    }
+
+    function isValidPpdbRegistration(d) {
+      return d.keys().hasAll(['id', 'regNumber', 'verificationCode', 'academicYear', 'wave', 'childName', 'gender', 'birthPlace', 'birthDate', 'parentName', 'parentPhone', 'address', 'submittedDate', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'regNumber', 'verificationCode', 'academicYear', 'wave', 'childName', 'gender', 'birthPlace', 'birthDate', 'nik', 'nisn', 'religion', 'childOrder', 'schoolOrigin', 'fatherName', 'fatherJob', 'motherName', 'motherJob', 'guardianName', 'parentName', 'parentPhone', 'parentEmail', 'address', 'agreeCopyFamilyCard', 'agreeCopyParentId', 'agreeDiploma', 'agreeDataTruth', 'physicalDocsAgreed', 'birthCertUrl', 'familyCardUrl', 'photoUrl', 'healthCertUrl', 'submittedDate', 'verifiedAt', 'verifiedBy', 'verificationNote', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        isValidPpdbId(d.regNumber) &&
+        d.id == d.regNumber &&
+        d.verificationCode is string && d.verificationCode.size() >= 8 && d.verificationCode.size() <= 32 &&
+        d.academicYear is string && d.academicYear.size() <= 24 &&
+        d.wave is string && d.wave.size() <= 40 &&
+        d.childName is string && d.childName.size() >= 2 && d.childName.size() <= 120 &&
+        d.gender in ['L', 'P'] &&
+        d.birthPlace is string && d.birthPlace.size() <= 80 &&
+        d.birthDate is string && d.birthDate.size() <= 20 &&
+        (!('nik' in d) || (d.nik is string && d.nik.size() <= 20)) &&
+        (!('nisn' in d) || (d.nisn is string && d.nisn.size() <= 20)) &&
+        (!('religion' in d) || (d.religion is string && d.religion.size() <= 32)) &&
+        (!('childOrder' in d) || (d.childOrder is string && d.childOrder.size() <= 32)) &&
+        (!('schoolOrigin' in d) || (d.schoolOrigin is string && d.schoolOrigin.size() <= 120)) &&
+        (!('fatherName' in d) || (d.fatherName is string && d.fatherName.size() <= 120)) &&
+        (!('fatherJob' in d) || (d.fatherJob is string && d.fatherJob.size() <= 80)) &&
+        (!('motherName' in d) || (d.motherName is string && d.motherName.size() <= 120)) &&
+        (!('motherJob' in d) || (d.motherJob is string && d.motherJob.size() <= 80)) &&
+        (!('guardianName' in d) || (d.guardianName is string && d.guardianName.size() <= 120)) &&
+        d.parentName is string && d.parentName.size() >= 2 && d.parentName.size() <= 120 &&
+        d.parentPhone is string && d.parentPhone.size() >= 6 && d.parentPhone.size() <= 32 &&
+        (!('parentEmail' in d) || (d.parentEmail is string && d.parentEmail.size() <= 120)) &&
+        d.address is string && d.address.size() >= 5 && d.address.size() <= 300 &&
+        (!('agreeCopyFamilyCard' in d) || d.agreeCopyFamilyCard is bool) &&
+        (!('agreeCopyParentId' in d) || d.agreeCopyParentId is bool) &&
+        (!('agreeDiploma' in d) || d.agreeDiploma is bool) &&
+        (!('agreeDataTruth' in d) || d.agreeDataTruth is bool) &&
+        (!('physicalDocsAgreed' in d) || d.physicalDocsAgreed is bool) &&
+        (!('birthCertUrl' in d) || isValidHttpsOrEmpty(d.birthCertUrl)) &&
+        (!('familyCardUrl' in d) || isValidHttpsOrEmpty(d.familyCardUrl)) &&
+        (!('photoUrl' in d) || isValidHttpsOrEmpty(d.photoUrl)) &&
+        (!('healthCertUrl' in d) || isValidHttpsOrEmpty(d.healthCertUrl)) &&
+        d.submittedDate is string && d.submittedDate.size() <= 24 &&
+        (!('verifiedAt' in d) || (d.verifiedAt is string && d.verifiedAt.size() <= 40)) &&
+        (!('verifiedBy' in d) || (d.verifiedBy is string && d.verifiedBy.size() <= 120)) &&
+        (!('verificationNote' in d) || (d.verificationNote is string && d.verificationNote.size() <= 600)) &&
+        d.status in ['submitted', 'revision_needed', 'verified', 'accepted', 'rejected'];
+    }
+
+    function isValidPpdbReceipt(d) {
+      return d.keys().hasAll(['id', 'regNumber', 'verificationCode', 'academicYear', 'wave', 'childName', 'gender', 'submittedDate', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'regNumber', 'verificationCode', 'academicYear', 'wave', 'childName', 'gender', 'submittedDate', 'verifiedAt', 'verifiedBy', 'verificationNote', 'hasDocsComplete', 'physicalDocsAgreed', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        isValidPpdbId(d.regNumber) &&
+        d.id == d.regNumber &&
+        d.verificationCode is string && d.verificationCode.size() >= 8 && d.verificationCode.size() <= 32 &&
+        d.academicYear is string && d.academicYear.size() <= 24 &&
+        d.wave is string && d.wave.size() <= 40 &&
+        d.childName is string && d.childName.size() >= 2 && d.childName.size() <= 120 &&
+        d.gender in ['L', 'P'] &&
+        d.submittedDate is string && d.submittedDate.size() <= 24 &&
+        (!('verifiedAt' in d) || (d.verifiedAt is string && d.verifiedAt.size() <= 40)) &&
+        (!('verifiedBy' in d) || (d.verifiedBy is string && d.verifiedBy.size() <= 120)) &&
+        (!('verificationNote' in d) || (d.verificationNote is string && d.verificationNote.size() <= 600)) &&
+        (!('hasDocsComplete' in d) || d.hasDocsComplete is bool) &&
+        (!('physicalDocsAgreed' in d) || d.physicalDocsAgreed is bool) &&
+        d.status in ['submitted', 'revision_needed', 'verified', 'accepted', 'rejected'];
+    }
+
+    // Private full applicant data: public create ONLY (atomic with receipt), Admin/Kepsek read
+    match /ppdb_registrations/{regId} {
+      allow get, list: if isAdmin() || isKepsek();
+      allow create: if isValidPpdbId(regId) && isValidPpdbRegistration(incoming()) &&
+        incoming().id == regId &&
+        incoming().status == 'submitted' &&
+        incoming().agreeCopyFamilyCard == true &&
+        incoming().agreeCopyParentId == true &&
+        incoming().agreeDiploma == true &&
+        incoming().agreeDataTruth == true &&
+        incoming().physicalDocsAgreed == true &&
+        (!('birthCertUrl' in incoming()) || incoming().birthCertUrl == '') &&
+        (!('familyCardUrl' in incoming()) || incoming().familyCardUrl == '') &&
+        (!('photoUrl' in incoming()) || incoming().photoUrl == '') &&
+        (!('healthCertUrl' in incoming()) || incoming().healthCertUrl == '') &&
+        incoming().verifiedAt == '' &&
+        incoming().verifiedBy == '' &&
+        incoming().verificationNote == '' &&
+        incoming().createdBy == 'public_ppdb' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/ppdb_receipts/$(regId)) &&
+        getAfter(/databases/$(database)/documents/ppdb_receipts/$(regId)).data.regNumber == incoming().regNumber &&
+        getAfter(/databases/$(database)/documents/ppdb_receipts/$(regId)).data.verificationCode == incoming().verificationCode &&
+        getAfter(/databases/$(database)/documents/ppdb_receipts/$(regId)).data.childName == incoming().childName &&
+        getAfter(/databases/$(database)/documents/ppdb_receipts/$(regId)).data.gender == incoming().gender &&
+        getAfter(/databases/$(database)/documents/ppdb_receipts/$(regId)).data.wave == incoming().wave &&
+        getAfter(/databases/$(database)/documents/ppdb_receipts/$(regId)).data.academicYear == incoming().academicYear &&
+        getAfter(/databases/$(database)/documents/ppdb_receipts/$(regId)).data.submittedDate == incoming().submittedDate;
+      allow update: if isValidPpdbId(regId) && isAdmin() && isValidPpdbRegistration(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().regNumber == existing().regNumber &&
+        incoming().verificationCode == existing().verificationCode &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidPpdbId(regId) && isAdmin();
+    }
+
+    // Public non-PII verification receipt: exact GET only (no list scraping!)
+    match /ppdb_receipts/{regId} {
+      allow get: if isValidPpdbId(regId);
+      allow list: if isAdmin() || isKepsek();
+      allow create: if isValidPpdbId(regId) && isValidPpdbReceipt(incoming()) &&
+        incoming().id == regId &&
+        incoming().status == 'submitted' &&
+        incoming().physicalDocsAgreed == true &&
+        incoming().verifiedAt == '' &&
+        incoming().verifiedBy == '' &&
+        incoming().verificationNote == '' &&
+        incoming().createdBy == 'public_ppdb' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/ppdb_registrations/$(regId)) &&
+        getAfter(/databases/$(database)/documents/ppdb_registrations/$(regId)).data.regNumber == incoming().regNumber &&
+        getAfter(/databases/$(database)/documents/ppdb_registrations/$(regId)).data.verificationCode == incoming().verificationCode &&
+        getAfter(/databases/$(database)/documents/ppdb_registrations/$(regId)).data.childName == incoming().childName &&
+        getAfter(/databases/$(database)/documents/ppdb_registrations/$(regId)).data.gender == incoming().gender &&
+        getAfter(/databases/$(database)/documents/ppdb_registrations/$(regId)).data.wave == incoming().wave &&
+        getAfter(/databases/$(database)/documents/ppdb_registrations/$(regId)).data.academicYear == incoming().academicYear &&
+        getAfter(/databases/$(database)/documents/ppdb_registrations/$(regId)).data.submittedDate == incoming().submittedDate;
+      allow update: if isValidPpdbId(regId) && isAdmin() && isValidPpdbReceipt(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().regNumber == existing().regNumber &&
+        incoming().verificationCode == existing().verificationCode &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidPpdbId(regId) && isAdmin();
+    }
+
+    // ─── Chunked File Uploads (Non-PPDB School Modules) ─────────────────────
+    function isValidUploadedFile(d) {
+      return d.keys().hasAll(['id', 'name', 'mimeType', 'sizeBytes', 'chunkCount', 'module', 'visibility', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        d.keys().hasOnly(['id', 'name', 'mimeType', 'sizeBytes', 'chunkCount', 'module', 'visibility', 'studentId', 'status', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isStandardMeta(d) &&
+        d.name is string && d.name.size() > 0 && d.name.size() <= 200 &&
+        d.mimeType is string && d.mimeType.size() <= 120 &&
+        d.sizeBytes is int && d.sizeBytes > 0 && d.sizeBytes <= 10485760 &&
+        d.chunkCount is int && d.chunkCount >= 1 && d.chunkCount <= 24 &&
+        d.module in ['announcements', 'documents', 'books', 'materials', 'assignments', 'submissions', 'settings', 'teachers'] &&
+        d.visibility in ['public', 'internal'] &&
+        (!('studentId' in d) || (d.studentId is string && d.studentId.size() <= 128)) &&
+        d.status in ['active'];
+    }
+
+    function canReadUploadedFile(meta) {
+      return (meta.visibility == 'public' && meta.status == 'active') || (
+        meta.module == 'submissions'
+          ? (isStaff() || meta.createdBy == request.auth.uid || (isOrangTua() && 'studentId' in meta && isParentOfStudent(meta.studentId)))
+          : (meta.module == 'documents'
+              ? isStaff()
+              : isActiveMember())
+      );
+    }
+
+    function isValidFileChunk(d) {
+      return d.keys().hasAll(['index', 'data', 'createdBy']) &&
+        d.keys().hasOnly(['index', 'data', 'createdBy']) &&
+        d.index is int && d.index >= 0 && d.index < 24 &&
+        d.data is string && d.data.size() > 0 && d.data.size() <= 750000 &&
+        d.createdBy is string && d.createdBy.size() <= 128;
+    }
+
+    match /uploaded_files/{fileId} {
+      allow get: if isValidId(fileId) && canReadUploadedFile(existing());
+      allow list: if isAdmin() || isKepsek();
+      allow create: if isValidId(fileId) && isActiveMember() && isValidUploadedFile(incoming()) &&
+        incoming().id == fileId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().visibility == 'internal' || isAdmin()) && (
+          isAdmin() ||
+          (isGuru() && incoming().module in ['materials', 'assignments']) ||
+          (isSiswa() && incoming().module == 'submissions' && (
+            !('studentId' in incoming()) ||
+            incoming().studentId == request.auth.uid ||
+            incoming().studentId == get(userDocPath()).data.get('linkedProfileId', '')
+          ))
+        );
+      allow update: if false;
+      allow delete: if isValidId(fileId) && (isAdmin() || existing().createdBy == request.auth.uid);
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(fileId) && isValidId(chunkId) &&
+          exists(/databases/$(database)/documents/uploaded_files/$(fileId)) &&
+          canReadUploadedFile(get(/databases/$(database)/documents/uploaded_files/$(fileId)).data);
+        allow list: if false;
+        allow create: if isValidId(fileId) && isValidId(chunkId) && isActiveMember() &&
+          exists(/databases/$(database)/documents/uploaded_files/$(fileId)) &&
+          get(/databases/$(database)/documents/uploaded_files/$(fileId)).data.createdBy == request.auth.uid &&
+          isValidFileChunk(incoming()) &&
+          incoming().index < get(/databases/$(database)/documents/uploaded_files/$(fileId)).data.chunkCount &&
+          chunkId == ('c_' + string(incoming().index)) &&
+          incoming().createdBy == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(fileId) && isValidId(chunkId) && (
+          isAdmin() || existing().createdBy == request.auth.uid
+        );
+      }
+    }
+  }
+}

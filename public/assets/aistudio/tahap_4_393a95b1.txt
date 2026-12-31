@@ -1,0 +1,13 @@
+Tambahkan fitur rilis lanjutan berbasis tautan eksternal pada portal internal:
+1. Perpustakaan Digital (`books`): katalog buku dengan kategori, pencarian, dan tautan PDF eksternal (Google Drive).
+2. Galeri Internal (`albums`, `gallery_items`): album dan foto menggunakan URL gambar eksternal yang terkompresi (tanpa Firebase Storage).
+3. Forum Komunikasi Terpisah (`forum_topics`, `forum_comments`, `forum_reports`):
+   - Pisahkan ruang forum untuk kelompok Guru, Siswa (ramah anak), dan Orang Tua.
+   - Tambahkan tombol "Laporkan Konten" pada topik/komentar yang masuk ke `forum_reports`.
+   - Sediakan panel moderasi di Dashboard Admin untuk meninjau laporan dan menyembunyikan konten.
+4. Layanan khusus Guru, Layanan Orang Tua, dan Layanan Siswa (termasuk info ekstrakurikuler pada siswa/orang tua).
+
+PEMBATASAN KETAT DI LUAR CAKUPAN V1:
+Pastikan TIDAK ADA fitur pembayaran/keuangan sekolah, absensi QR, rapor/buku nilai lengkap, ujian online kompleks, konferensi video, chat pribadi orang tua-guru, integrasi Dapodik, PPDB online penuh, maupun unggahan berkas biner langsung ke server/Firebase Storage.
+
+Terakhir, tambahkan tombol "Seed Data Demo Awal" khusus di halaman Admin agar saat pertama kali diuji di Firestore, data awal sekolah, berita, kelas, dan contoh tugas langsung terisi rapi.

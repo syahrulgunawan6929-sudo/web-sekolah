@@ -1,0 +1,28 @@
+Bangun website resmi SD AL MARHAMAH dengan desain mobile-first, bersih, bernuansa hijau zamrud (#0f5132) dan putih, serta aksesibel (kontras teks tinggi, navigasi keyboard, alt text pada gambar).
+
+Buat 9 menu publik yang dapat diakses tanpa login:
+1. Beranda
+2. Profil Sekolah (Visi, Misi, Sambutan Kepala Sekolah)
+3. Guru & Tendik
+4. Berita & Artikel
+5. Prestasi
+6. Galeri
+7. PPDB (Informasi Penerimaan Siswa Baru & jadwal)
+8. Perpustakaan
+9. Kontak
+
+Pada halaman Beranda, tampilkan seluruh komponen berikut:
+- Header dan navigasi responsif (desktop & drawer mobile)
+- Hero banner sekolah
+- Sambutan Kepala Sekolah
+- Ringkasan profil sekolah
+- Statistik sekolah (jumlah siswa, guru, rombel, prestasi)
+- Berita terbaru (HANYA tampilkan yang berstatus 'published')
+- Pengumuman publik
+- Program unggulan
+- Prestasi siswa
+- Galeri kegiatan
+- Bagian tautan masuk portal terpisah untuk 5 peran (Admin, Kepala Sekolah, Guru, Siswa, Orang Tua/Wali)
+- Footer berisi alamat, telepon, email resmi, dan navigasi cepat.
+
+Gunakan data dummy awal sekolah dasar Islam terlebih dahulu. Pastikan belum ada fitur login atau backend pada tahap ini agar tampilan UI stabil dan cepat.

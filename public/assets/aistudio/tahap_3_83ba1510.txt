@@ -1,0 +1,27 @@
+Bangun dashboard internal sesuai peran setelah login berhasil, menggunakan Cloud Firestore dengan struktur dokumen standar (id unik, createdAt, updatedAt, createdBy, status) serta validasi sanitasi input dan URL eksternal (https://):
+
+1. Dashboard Admin:
+   - Statistik ringkas & log aktivitas (`activity_logs`).
+   - Manajemen akun whitelist (`users` dengan status active/inactive dan role) tanpa Firebase Admin SDK.
+   - Manajemen data guru (`teachers`), siswa (`students`), orang tua (`parents`), kelas (`classes`), mata pelajaran (`subjects`), serta pengikatan relasi `parent_students` berbasis ID (bukan nama).
+   - Pengaturan profil sekolah (`settings`).
+   - Pengelolaan Pengumuman (`announcements`: kategori, prioritas, tautan lampiran eksternal, tanggal tayang/kedaluwarsa, sasaran semua/peran/kelas).
+   - Pengelolaan Agenda Sekolah (`events`: tampilan daftar dan kalender bulanan dengan judul, tanggal, waktu, lokasi, deskripsi, sasaran, status).
+   - Pusat Dokumen (`documents`: kategori, pencarian, metadata, tautan baca/unduh PDF eksternal seperti Google Drive, pembatasan akses per peran).
+   - Alur Persetujuan Berita (`news`): wajib mengikuti alur `draft` -> `pending_approval` -> `revision_requested` / `approved` -> `published` -> `archived`, lengkap dengan kolom catatan revisi. Pastikan situs publik HANYA menampilkan berita `published`.
+
+2. Dashboard Kepala Sekolah (Read-Only Monitoring):
+   - Ringkasan informasi sekolah, agenda, pengumuman, daftar publikasi berita, dan pemantauan `activity_logs` TANPA kewenangan mengubah konfigurasi sistem teknis atau mengelola akun.
+
+3. Dashboard Guru:
+   - Ringkasan kelas, pengumuman (dengan tombol tandai dibaca di `announcement_reads`), agenda, dokumen, serta fitur E-Learning Sederhana: kelola materi PDF/Video berbasis tautan (`materials`), buat tugas (`assignments`), lihat pengumpulan siswa (`submissions`) dan kirim umpan balik.
+   - Pengajuan draf berita (`draft` -> `pending_approval`) dan melihat catatan revisi jika status `revision_requested`.
+
+4. Dashboard Siswa:
+   - Pengumuman (dengan pencatatan status baca ke `announcement_reads`), agenda, jadwal/kelas, materi pembelajaran, serta Tugas & Pengumpulan (`submissions` berupa teks ringkas atau tautan Google Drive tervalidasi URL).
+
+5. Dashboard Orang Tua / Wali (Isolasi Ketat):
+   - Sistem wajib memverifikasi relasi ID pada koleksi `parent_students` terlebih dahulu.
+   - Orang Tua HANYA boleh melihat profil, kelas, materi, tugas/pengumpulan, dan pengumuman kelas milik anak yang terhubung pada `parent_students`. Jangan tampilkan data siswa lain.
+
+Lengkapi juga file `firestore.rules` dengan aturan keamanan ketat untuk isolasi `parent_students` dan pembatasan peran.
