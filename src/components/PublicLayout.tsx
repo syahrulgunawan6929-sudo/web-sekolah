@@ -207,9 +207,16 @@ export function PublicLayout({ settings, children }: PublicLayoutProps) {
                   <p className="font-serif text-xl font-semibold text-white">
                     {settings.schoolName}
                   </p>
-                  <p className="text-xs text-white/75 tabular-nums">
-                    NPSN {settings.npsn || '20258149'} · Akreditasi {settings.accreditation || 'A (Unggul)'}
-                  </p>
+                  {(settings.npsn || settings.accreditation) && (
+                    <p className="text-xs text-white/75 tabular-nums">
+                      {[
+                        settings.npsn ? `NPSN ${settings.npsn}` : '',
+                        settings.accreditation ? `Akreditasi ${settings.accreditation}` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
                 </div>
               </div>
               <p className="text-sm text-white/80 leading-relaxed max-w-md">

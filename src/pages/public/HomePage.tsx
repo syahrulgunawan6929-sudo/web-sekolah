@@ -51,7 +51,7 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
             <div className="lg:col-span-7 flex flex-col justify-center">
               <p className="text-xs font-medium tracking-wider text-white/80 mb-4">
-                Website Resmi &amp; Portal Digital · NPSN {settings.npsn || '20258149'}
+                Website Resmi &amp; Portal Digital{settings.npsn ? ` · NPSN ${settings.npsn}` : ''}
               </p>
               <h1 className="font-serif text-[clamp(2rem,4vw,3.35rem)] font-semibold leading-[1.15] tracking-tight text-white mb-5">
                 {settings.schoolName}
@@ -96,25 +96,25 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
             <div>
               <p className="font-mono text-3xl lg:text-4xl font-semibold text-[#0f5132] tabular-nums">
-                {settings.studentCount ?? 384}
+                {settings.studentCount ?? 0}
               </p>
               <p className="text-sm text-[#4a5d52] mt-1">Siswa Aktif</p>
             </div>
             <div>
               <p className="font-mono text-3xl lg:text-4xl font-semibold text-[#0f5132] tabular-nums">
-                {settings.teacherCount ?? 28}
+                {settings.teacherCount ?? 0}
               </p>
               <p className="text-sm text-[#4a5d52] mt-1">Guru &amp; Tendik</p>
             </div>
             <div>
               <p className="font-mono text-3xl lg:text-4xl font-semibold text-[#0f5132] tabular-nums">
-                {settings.classCount ?? 12}
+                {settings.classCount ?? 0}
               </p>
               <p className="text-sm text-[#4a5d52] mt-1">Rombongan Belajar</p>
             </div>
             <div>
               <p className="font-mono text-3xl lg:text-4xl font-semibold text-[#0f5132] tabular-nums">
-                {settings.achievementCount ?? 46}
+                {settings.achievementCount ?? 0}
               </p>
               <p className="text-sm text-[#4a5d52] mt-1">Prestasi Tercatat</p>
             </div>
@@ -128,13 +128,14 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
           <div className="lg:col-span-4">
             <div className="aspect-[3/4] max-w-sm overflow-hidden bg-[#f7faf8] border border-[#dde6e1]">
               <SafeImage
-                src={settings.principalPhotoUrl || SCHOOL_IMAGES.principal}
-                alt={`Potret ${settings.principalName}, Kepala Sekolah SD AL MARHAMAH`}
+                src={settings.principalPhotoUrl || ''}
+                alt={settings.principalName ? `Potret ${settings.principalName}, Kepala Sekolah SD AL MARHAMAH` : 'Foto Kepala Sekolah'}
+                fallbackLabel="Foto Kepala Sekolah"
                 className="w-full h-full object-cover object-top"
               />
             </div>
             <p className="mt-3 font-serif text-base font-semibold text-[#111c16]">
-              {settings.principalName}
+              {settings.principalName || 'Kepala Sekolah'}
             </p>
             <p className="text-xs text-[#4a5d52]">Kepala Sekolah SD AL MARHAMAH</p>
           </div>
@@ -160,9 +161,15 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
                   Identitas Lembaga
                 </h3>
                 <p className="text-sm text-[#4a5d52] leading-relaxed mb-3">
-                  Terakreditasi <strong className="text-[#111c16]">{settings.accreditation}</strong>{' '}
-                  dengan fokus pembinaan tahfidz Juz 30, literasi ramah anak, dan kolaborasi erat
-                  bersama wali murid.
+                  {settings.accreditation ? (
+                    <>
+                      Terakreditasi <strong className="text-[#111c16]">{settings.accreditation}</strong>{' '}
+                      dengan fokus pembinaan tahfidz, literasi ramah anak, dan kolaborasi erat
+                      bersama wali murid.
+                    </>
+                  ) : (
+                    'Informasi profil lengkap dan identitas resmi lembaga dapat diperbarui melalui Dashboard Admin pada menu Profil Sekolah.'
+                  )}
                 </p>
                 <Link
                   to="/profil"
@@ -198,70 +205,78 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
                 </Link>
               </div>
 
-              {leadNews && (
-                <article className="bg-white border border-[#dde6e1] overflow-hidden mb-6">
-                  <div className="grid grid-cols-1 md:grid-cols-12">
-                    <div className="md:col-span-5 aspect-[4/3] md:aspect-auto bg-[#e9f2ed]">
-                      <SafeImage
-                        src={leadNews.coverUrl || SCHOOL_IMAGES.scienceClass}
-                        alt={leadNews.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="md:col-span-7 p-6 flex flex-col justify-center">
-                      <p className="text-xs text-[#4a5d52] mb-2">
-                        <span>{leadNews.category}</span>
-                        <span aria-hidden="true"> · </span>
-                        <span className="tabular-nums">
-                          {formatIndonesianDate(leadNews.publishedAt || leadNews.createdAt)}
-                        </span>
-                      </p>
-                      <h3 className="font-serif text-xl font-semibold text-[#111c16] mb-2.5 leading-snug">
-                        <Link to={`/berita/${leadNews.id}`} className="hover:text-[#0f5132]">
-                          {leadNews.title}
+              {!leadNews ? (
+                <div className="bg-white border border-[#dde6e1] p-10 text-center text-sm text-[#4a5d52]">
+                  Belum ada berita yang dipublikasikan. Admin dapat menambahkan berita melalui Dashboard Admin.
+                </div>
+              ) : (
+                <>
+                  <article className="bg-white border border-[#dde6e1] overflow-hidden mb-6">
+                    <div className="grid grid-cols-1 md:grid-cols-12">
+                      <div className="md:col-span-5 aspect-[4/3] md:aspect-auto bg-[#e9f2ed]">
+                        <SafeImage
+                          src={leadNews.coverUrl || SCHOOL_IMAGES.scienceClass}
+                          alt={leadNews.title}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="md:col-span-7 p-6 flex flex-col justify-center">
+                        <p className="text-xs text-[#4a5d52] mb-2">
+                          <span>{leadNews.category}</span>
+                          <span aria-hidden="true"> · </span>
+                          <span className="tabular-nums">
+                            {formatIndonesianDate(leadNews.publishedAt || leadNews.createdAt)}
+                          </span>
+                        </p>
+                        <h3 className="font-serif text-xl font-semibold text-[#111c16] mb-2.5 leading-snug">
+                          <Link to={`/berita/${leadNews.id}`} className="hover:text-[#0f5132]">
+                            {leadNews.title}
+                          </Link>
+                        </h3>
+                        <p className="text-sm text-[#4a5d52] leading-relaxed mb-4 line-clamp-3">
+                          {leadNews.summary}
+                        </p>
+                        <Link
+                          to={`/berita/${leadNews.id}`}
+                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0f5132] hover:underline"
+                        >
+                          Baca Selengkapnya
+                          <ArrowRight className="w-4 h-4" aria-hidden="true" />
                         </Link>
-                      </h3>
-                      <p className="text-sm text-[#4a5d52] leading-relaxed mb-4 line-clamp-3">
-                        {leadNews.summary}
-                      </p>
-                      <Link
-                        to={`/berita/${leadNews.id}`}
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0f5132] hover:underline"
-                      >
-                        Baca Selengkapnya
-                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                {secondaryNews.map((item) => (
-                  <article key={item.id} className="bg-white border border-[#dde6e1] flex flex-col">
-                    <div className="aspect-[4/3] bg-[#e9f2ed] overflow-hidden">
-                      <SafeImage
-                        src={item.coverUrl || SCHOOL_IMAGES.library}
-                        alt={item.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col">
-                      <p className="text-xs text-[#4a5d52] mb-1.5">
-                        {item.category} · {formatIndonesianDate(item.publishedAt || item.createdAt)}
-                      </p>
-                      <h3 className="font-serif text-base font-semibold text-[#111c16] leading-snug mb-2">
-                        <Link to={`/berita/${item.id}`} className="hover:text-[#0f5132]">
-                          {item.title}
-                        </Link>
-                      </h3>
-                      <p className="text-xs text-[#4a5d52] leading-relaxed line-clamp-2 mt-auto">
-                        {item.summary}
-                      </p>
+                      </div>
                     </div>
                   </article>
-                ))}
-              </div>
+
+                  {secondaryNews.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                      {secondaryNews.map((item) => (
+                        <article key={item.id} className="bg-white border border-[#dde6e1] flex flex-col">
+                          <div className="aspect-[4/3] bg-[#e9f2ed] overflow-hidden">
+                            <SafeImage
+                              src={item.coverUrl || SCHOOL_IMAGES.library}
+                              alt={item.title}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="p-4 flex-1 flex flex-col">
+                            <p className="text-xs text-[#4a5d52] mb-1.5">
+                              {item.category} · {formatIndonesianDate(item.publishedAt || item.createdAt)}
+                            </p>
+                            <h3 className="font-serif text-base font-semibold text-[#111c16] leading-snug mb-2">
+                              <Link to={`/berita/${item.id}`} className="hover:text-[#0f5132]">
+                                {item.title}
+                              </Link>
+                            </h3>
+                            <p className="text-xs text-[#4a5d52] leading-relaxed line-clamp-2 mt-auto">
+                              {item.summary}
+                            </p>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
 
             {/* Pengumuman Publik */}
@@ -273,21 +288,27 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
                 </h2>
               </div>
               <div className="divide-y divide-[#dde6e1] bg-white border border-[#dde6e1]">
-                {announcements.slice(0, 4).map((ann) => (
-                  <div key={ann.id} className="p-5">
-                    <p className="text-xs text-[#4a5d52] mb-1.5">
-                      <span className={ann.priority === 'penting' ? 'text-[#8a3b08] font-semibold' : ''}>
-                        {ann.priority === 'penting' ? 'Penting' : ann.category || 'Umum'}
-                      </span>
-                      <span aria-hidden="true"> · </span>
-                      <span className="tabular-nums">{formatIndonesianDate(ann.publishDate || ann.createdAt)}</span>
-                    </p>
-                    <h3 className="text-sm font-semibold text-[#111c16] leading-snug mb-1.5">
-                      {ann.title}
-                    </h3>
-                    <p className="text-xs text-[#4a5d52] leading-relaxed">{ann.content}</p>
-                  </div>
-                ))}
+                {announcements.length === 0 ? (
+                  <p className="p-6 text-xs text-[#4a5d52] text-center">
+                    Belum ada pengumuman publik saat ini.
+                  </p>
+                ) : (
+                  announcements.slice(0, 4).map((ann) => (
+                    <div key={ann.id} className="p-5">
+                      <p className="text-xs text-[#4a5d52] mb-1.5">
+                        <span className={ann.priority === 'penting' ? 'text-[#8a3b08] font-semibold' : ''}>
+                          {ann.priority === 'penting' ? 'Penting' : ann.category || 'Umum'}
+                        </span>
+                        <span aria-hidden="true"> · </span>
+                        <span className="tabular-nums">{formatIndonesianDate(ann.publishDate || ann.createdAt)}</span>
+                      </p>
+                      <h3 className="text-sm font-semibold text-[#111c16] leading-snug mb-1.5">
+                        {ann.title}
+                      </h3>
+                      <p className="text-xs text-[#4a5d52] leading-relaxed">{ann.content}</p>
+                    </div>
+                  ))
+                )}
               </div>
             </aside>
           </div>
@@ -333,28 +354,34 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
           </div>
 
           <div className="overflow-x-auto bg-white border border-[#dde6e1]">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#dde6e1] bg-[#f0f5f2] text-xs font-semibold text-[#111c16]">
-                  <th className="py-3 px-4">Capaian</th>
-                  <th className="py-3 px-4">Siswa / Tim</th>
-                  <th className="py-3 px-4">Tingkat</th>
-                  <th className="py-3 px-4 text-right">Tahun</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#eef3f0]">
-                {ACHIEVEMENTS_LIST.slice(0, 4).map((ach) => (
-                  <tr key={ach.id} className="hover:bg-[#f7faf8]">
-                    <td className="py-3.5 px-4 font-medium text-[#111c16]">{ach.title}</td>
-                    <td className="py-3.5 px-4 text-[#4a5d52]">{ach.studentOrTeam}</td>
-                    <td className="py-3.5 px-4 text-[#4a5d52]">{ach.level}</td>
-                    <td className="py-3.5 px-4 text-right font-mono text-xs text-[#0f5132] tabular-nums">
-                      {ach.year}
-                    </td>
+            {ACHIEVEMENTS_LIST.length === 0 ? (
+              <p className="p-8 text-sm text-[#4a5d52] text-center">
+                Belum ada data prestasi yang tercatat.
+              </p>
+            ) : (
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-[#dde6e1] bg-[#f0f5f2] text-xs font-semibold text-[#111c16]">
+                    <th className="py-3 px-4">Capaian</th>
+                    <th className="py-3 px-4">Siswa / Tim</th>
+                    <th className="py-3 px-4">Tingkat</th>
+                    <th className="py-3 px-4 text-right">Tahun</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#eef3f0]">
+                  {ACHIEVEMENTS_LIST.slice(0, 4).map((ach) => (
+                    <tr key={ach.id} className="hover:bg-[#f7faf8]">
+                      <td className="py-3.5 px-4 font-medium text-[#111c16]">{ach.title}</td>
+                      <td className="py-3.5 px-4 text-[#4a5d52]">{ach.studentOrTeam}</td>
+                      <td className="py-3.5 px-4 text-[#4a5d52]">{ach.level}</td>
+                      <td className="py-3.5 px-4 text-right font-mono text-xs text-[#0f5132] tabular-nums">
+                        {ach.year}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       </section>
@@ -373,22 +400,28 @@ export function HomePage({ settings, news, announcements, galleryItems }: HomePa
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {galleryItems.slice(0, 4).map((item) => (
-            <figure key={item.id} className="group">
-              <div className="aspect-[4/3] overflow-hidden bg-[#e9f2ed] border border-[#dde6e1]">
-                <SafeImage
-                  src={item.imageUrl}
-                  alt={item.title}
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-              </div>
-              <figcaption className="mt-2.5 text-sm font-medium text-[#111c16]">
-                {item.title}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        {galleryItems.length === 0 ? (
+          <div className="bg-[#f7faf8] border border-[#dde6e1] p-10 text-center text-sm text-[#4a5d52]">
+            Belum ada dokumentasi galeri yang ditampilkan.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {galleryItems.slice(0, 4).map((item) => (
+              <figure key={item.id} className="group">
+                <div className="aspect-[4/3] overflow-hidden bg-[#e9f2ed] border border-[#dde6e1]">
+                  <SafeImage
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <figcaption className="mt-2.5 text-sm font-medium text-[#111c16]">
+                  {item.title}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 8. Portal Masuk 5 Peran */}

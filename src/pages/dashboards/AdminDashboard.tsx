@@ -5,7 +5,6 @@ import {
   BookOpen,
   Calendar,
   ClipboardCheck,
-  Database,
   FileText,
   Flag,
   FolderOpen,
@@ -34,7 +33,7 @@ import {
 } from 'firebase/firestore';
 import { useAuth } from '../../context/AuthContext';
 import { db, handleFirestoreError, logActivity, OperationType } from '../../lib/firebase';
-import { isDemoSeeded, runSeedDemoData } from '../../lib/seedDemoData';
+import { clearDemoData, hasDemoData } from '../../lib/seedDemoData';
 import {
   emailToWhitelistId,
   formatShortDateTime,
@@ -106,9 +105,9 @@ export function AdminDashboard() {
   const { profile } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(true);
-  const [seeded, setSeeded] = useState(false);
-  const [seeding, setSeeding] = useState(false);
-  const [confirmSeed, setConfirmSeed] = useState(false);
+  const [demoExists, setDemoExists] = useState(false);
+  const [clearingDemo, setClearingDemo] = useState(false);
+  const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const [notice, setNotice] = useState('');
 
   const [settings, setSettings] = useState<SchoolSetting | null>(null);
@@ -135,11 +134,11 @@ export function AdminDashboard() {
     setLoading(true);
     try {
       const [
-        seedFlag, setSnap, uSnap, tSnap, sSnap, pSnap, lSnap, cSnap, subSnap,
+        demoFlag, setSnap, uSnap, tSnap, sSnap, pSnap, lSnap, cSnap, subSnap,
         aSnap, eSnap, nSnap, dSnap, bSnap, albSnap, gSnap, rSnap, logSnap,
         ppdbRegSnap, ppdbRecSnap,
       ] = await Promise.all([
-        isDemoSeeded(),
+        hasDemoData(),
         getDoc(doc(db, 'settings', 'school_profile')),
         getDocs(query(collection(db, 'users'), limit(100))),
         getDocs(query(collection(db, 'teachers'), limit(50))),
@@ -160,7 +159,7 @@ export function AdminDashboard() {
         getDocs(query(collection(db, 'ppdb_registrations'), limit(100))),
         getDocs(query(collection(db, 'ppdb_receipts'), limit(100))),
       ]);
-      setSeeded(seedFlag);
+      setDemoExists(demoFlag);
       if (setSnap.exists()) setSettings(setSnap.data() as SchoolSetting);
       setUsers(uSnap.docs.map((d) => d.data() as UserAccount));
       setTeachers(tSnap.docs.map((d) => d.data() as Teacher));
@@ -199,18 +198,18 @@ export function AdminDashboard() {
 
   if (!profile) return null;
 
-  const handleSeedDemo = async () => {
-    setSeeding(true);
+  const handleClearDemo = async () => {
+    setClearingDemo(true);
     setNotice('');
     try {
-      await runSeedDemoData(profile.uid || profile.id);
-      setConfirmSeed(false);
-      setNotice('Data demo awal berhasil diisi ke Cloud Firestore.');
+      await clearDemoData(profile.uid || profile.id);
+      setConfirmClearDemo(false);
+      setNotice('Seluruh data demo lama berhasil dihapus. Data asli sekolah dan profil sekolah tetap aman.');
       await loadAll();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Gagal mengisi data demo.');
+      setNotice(err instanceof Error ? err.message : 'Gagal menghapus data demo.');
     } finally {
-      setSeeding(false);
+      setClearingDemo(false);
     }
   };
 
@@ -222,13 +221,13 @@ export function AdminDashboard() {
       onSelectTab={setActiveTab}
       logoUrl={settings?.logoUrl}
       headerAction={
-        !seeded ? (
+        demoExists ? (
           <button
             type="button"
-            onClick={() => setConfirmSeed(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0f5132] text-white text-xs font-semibold hover:bg-[#0a3a23] whitespace-nowrap"
+            onClick={() => setConfirmClearDemo(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#7a230b] text-white text-xs font-semibold hover:bg-[#5e1a08] whitespace-nowrap"
           >
-            <Database className="w-3.5 h-3.5" /> Seed Data Demo Awal
+            <Trash2 className="w-3.5 h-3.5" /> Hapus Data Demo
           </button>
         ) : undefined
       }
@@ -239,33 +238,33 @@ export function AdminDashboard() {
         </div>
       )}
 
-      {confirmSeed && (
-        <div className="mb-5 bg-white border border-[#0f5132] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {confirmClearDemo && (
+        <div className="mb-5 bg-white border border-[#7a230b] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="font-serif text-base font-semibold text-[#111c16]">
-              Konfirmasi Seed Data Demo Awal
+              Konfirmasi Hapus Data Demo Lama
             </h2>
             <p className="text-xs text-[#4a5d52] mt-1">
-              Tindakan ini akan mengisi data awal profil sekolah, kelas, mata pelajaran, guru,
-              contoh siswa &amp; relasi orang tua, berita, pengumuman, agenda, buku, galeri, serta
-              topik forum ke Cloud Firestore.
+              Tindakan ini hanya menghapus dokumen contoh bawaan (kelas, guru, siswa, berita,
+              pengumuman, agenda, buku, galeri, dan topik forum demo). Profil sekolah serta data
+              asli yang sudah Anda input sendiri tidak akan terhapus.
             </p>
           </div>
           <div className="flex gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setConfirmSeed(false)}
+              onClick={() => setConfirmClearDemo(false)}
               className="px-3 py-2 text-xs border border-[#dde6e1]"
             >
               Batal
             </button>
             <button
               type="button"
-              disabled={seeding}
-              onClick={handleSeedDemo}
-              className="px-4 py-2 bg-[#0f5132] text-white text-xs font-semibold disabled:opacity-60"
+              disabled={clearingDemo}
+              onClick={handleClearDemo}
+              className="px-4 py-2 bg-[#7a230b] text-white text-xs font-semibold disabled:opacity-60"
             >
-              {seeding ? 'Mengisi Data...' : 'Jalankan Seed Sekarang'}
+              {clearingDemo ? 'Menghapus...' : 'Hapus Data Demo Sekarang'}
             </button>
           </div>
         </div>
@@ -300,26 +299,27 @@ export function AdminDashboard() {
                 ))}
               </div>
 
-              <div className="bg-white border border-[#dde6e1] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="font-serif text-base font-semibold text-[#111c16]">
-                    Inisialisasi Data Uji Coba
-                  </h2>
-                  <p className="text-xs text-[#4a5d52] mt-0.5">
-                    {seeded
-                      ? 'Data demo awal sudah pernah diisi. Gunakan tombol menu di sebelah kiri untuk mengelola data.'
-                      : 'Basis data demo belum terisi. Klik tombol di samping untuk mengisi data contoh lengkap sekali jalan.'}
-                  </p>
+              {demoExists && (
+                <div className="bg-white border border-[#e7c9c1] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-serif text-base font-semibold text-[#111c16]">
+                      Bersihkan Data Demo Lama
+                    </h2>
+                    <p className="text-xs text-[#4a5d52] mt-0.5">
+                      Masih terdeteksi data contoh bawaan di database. Hapus sekali klik agar Anda
+                      bisa mengisi seluruh data asli sekolah dengan bersih.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearDemo(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#7a230b] text-white text-xs font-semibold shrink-0 hover:bg-[#5e1a08]"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Hapus Data Demo
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setConfirmSeed(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0f5132] text-white text-xs font-semibold shrink-0"
-                >
-                  <Database className="w-3.5 h-3.5" />
-                  {seeded ? 'Jalankan Ulang Seed Demo' : 'Seed Data Demo Awal'}
-                </button>
-              </div>
+              )}
 
               <div className="bg-white border border-[#dde6e1]">
                 <div className="px-5 py-3.5 border-b border-[#dde6e1] flex items-center gap-2">
@@ -1493,24 +1493,22 @@ function SchoolSettingsEditor({
   const [schoolName, setSchoolName] = useState(settings?.schoolName || 'SD AL MARHAMAH');
   const [tagline, setTagline] = useState(settings?.tagline || '');
   const [logoUrl, setLogoUrl] = useState(settings?.logoUrl || '');
-  const [npsn, setNpsn] = useState(settings?.npsn || '20258149');
-  const [accreditation, setAccreditation] = useState(settings?.accreditation || 'A (Unggul)');
+  const [npsn, setNpsn] = useState(settings?.npsn || '');
+  const [accreditation, setAccreditation] = useState(settings?.accreditation || '');
   const [address, setAddress] = useState(settings?.address || '');
   const [phone, setPhone] = useState(settings?.phone || '');
   const [email, setEmail] = useState(settings?.email || '');
-  const [serviceHours, setServiceHours] = useState(
-    settings?.serviceHours || 'Senin – Jumat, 07.00 – 15.00 WIB',
-  );
+  const [serviceHours, setServiceHours] = useState(settings?.serviceHours || '');
   const [principalName, setPrincipalName] = useState(settings?.principalName || '');
   const [principalPhotoUrl, setPrincipalPhotoUrl] = useState(settings?.principalPhotoUrl || '');
   const [principalMessage, setPrincipalMessage] = useState(settings?.principalMessage || '');
   const [vision, setVision] = useState(settings?.vision || '');
   const [mission, setMission] = useState(settings?.mission || '');
-  const [studentCount, setStudentCount] = useState(String(settings?.studentCount ?? 384));
-  const [teacherCount, setTeacherCount] = useState(String(settings?.teacherCount ?? 28));
-  const [classCount, setClassCount] = useState(String(settings?.classCount ?? 12));
+  const [studentCount, setStudentCount] = useState(String(settings?.studentCount ?? 0));
+  const [teacherCount, setTeacherCount] = useState(String(settings?.teacherCount ?? 0));
+  const [classCount, setClassCount] = useState(String(settings?.classCount ?? 0));
   const [achievementCount, setAchievementCount] = useState(
-    String(settings?.achievementCount ?? 46),
+    String(settings?.achievementCount ?? 0),
   );
   const [ppdbInfo, setPpdbInfo] = useState(settings?.ppdbInfo || '');
   const [ppdbSchedule, setPpdbSchedule] = useState(settings?.ppdbSchedule || '');

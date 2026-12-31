@@ -1,15 +1,7 @@
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import {
-  FALLBACK_ALBUMS,
-  FALLBACK_ANNOUNCEMENTS,
-  FALLBACK_BOOKS,
-  FALLBACK_GALLERY_ITEMS,
-  FALLBACK_NEWS,
-  FALLBACK_SETTINGS,
-  FALLBACK_TEACHERS,
-} from '../data/fallbackPublicData';
+import { DEFAULT_SETTINGS } from '../data/fallbackPublicData';
 import type {
   Album,
   Announcement,
@@ -33,13 +25,13 @@ interface PublicDataState {
 
 export function usePublicSchoolData(): PublicDataState {
   const [state, setState] = useState<PublicDataState>({
-    settings: FALLBACK_SETTINGS,
-    teachers: FALLBACK_TEACHERS,
-    news: FALLBACK_NEWS,
-    announcements: FALLBACK_ANNOUNCEMENTS,
-    books: FALLBACK_BOOKS,
-    albums: FALLBACK_ALBUMS,
-    galleryItems: FALLBACK_GALLERY_ITEMS,
+    settings: DEFAULT_SETTINGS,
+    teachers: [],
+    news: [],
+    announcements: [],
+    books: [],
+    albums: [],
+    galleryItems: [],
     loading: true,
   });
 
@@ -103,24 +95,26 @@ export function usePublicSchoolData(): PublicDataState {
         if (!active) return;
 
         const fetchedNews = newsSnap
-          ? (newsSnap.docs.map((d) => d.data() as NewsArticle).filter((n) => n.status === 'published'))
+          ? newsSnap.docs.map((d) => d.data() as NewsArticle).filter((n) => n.status === 'published')
           : [];
         fetchedNews.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
 
         setState({
-          settings: setSnap?.exists() ? (setSnap.data() as SchoolSetting) : FALLBACK_SETTINGS,
-          teachers: tchSnap && !tchSnap.empty ? tchSnap.docs.map((d) => d.data() as Teacher) : FALLBACK_TEACHERS,
-          news: fetchedNews.length > 0 ? fetchedNews : FALLBACK_NEWS,
+          settings: setSnap?.exists()
+            ? { ...DEFAULT_SETTINGS, ...(setSnap.data() as SchoolSetting) }
+            : DEFAULT_SETTINGS,
+          teachers: tchSnap && !tchSnap.empty ? tchSnap.docs.map((d) => d.data() as Teacher) : [],
+          news: fetchedNews,
           announcements:
             annSnap && !annSnap.empty
               ? annSnap.docs.map((d) => d.data() as Announcement)
-              : FALLBACK_ANNOUNCEMENTS,
-          books: bookSnap && !bookSnap.empty ? bookSnap.docs.map((d) => d.data() as Book) : FALLBACK_BOOKS,
-          albums: albSnap && !albSnap.empty ? albSnap.docs.map((d) => d.data() as Album) : FALLBACK_ALBUMS,
+              : [],
+          books: bookSnap && !bookSnap.empty ? bookSnap.docs.map((d) => d.data() as Book) : [],
+          albums: albSnap && !albSnap.empty ? albSnap.docs.map((d) => d.data() as Album) : [],
           galleryItems:
             galSnap && !galSnap.empty
               ? galSnap.docs.map((d) => d.data() as GalleryItem)
-              : FALLBACK_GALLERY_ITEMS,
+              : [],
           loading: false,
         });
       } catch {

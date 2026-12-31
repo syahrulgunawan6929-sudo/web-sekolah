@@ -46,13 +46,14 @@ export function ProfilPage({ settings }: { settings: SchoolSetting }) {
           <div className="lg:col-span-4">
             <div className="aspect-[3/4] max-w-sm border border-[#dde6e1] overflow-hidden bg-[#f7faf8]">
               <SafeImage
-                src={settings.principalPhotoUrl || SCHOOL_IMAGES.principal}
+                src={settings.principalPhotoUrl || ''}
                 alt={settings.principalName || 'Kepala Sekolah'}
+                fallbackLabel="Foto Kepala Sekolah"
                 className="w-full h-full object-cover object-top"
               />
             </div>
             <p className="font-serif text-base font-semibold text-[#111c16] mt-3">
-              {settings.principalName}
+              {settings.principalName || 'Kepala Sekolah'}
             </p>
             <p className="text-xs text-[#4a5d52]">Kepala Sekolah</p>
           </div>
@@ -71,16 +72,16 @@ export function ProfilPage({ settings }: { settings: SchoolSetting }) {
               <div>
                 <dt className="text-xs text-[#4a5d52]">NPSN</dt>
                 <dd className="font-mono font-medium text-[#111c16] mt-0.5 tabular-nums">
-                  {settings.npsn || '20258149'}
+                  {settings.npsn || '—'}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-[#4a5d52]">Akreditasi</dt>
-                <dd className="font-semibold text-[#111c16] mt-0.5">{settings.accreditation || 'A (Unggul)'}</dd>
+                <dd className="font-semibold text-[#111c16] mt-0.5">{settings.accreditation || '—'}</dd>
               </div>
               <div>
                 <dt className="text-xs text-[#4a5d52]">Jam Layanan</dt>
-                <dd className="text-[#111c16] mt-0.5">{settings.serviceHours}</dd>
+                <dd className="text-[#111c16] mt-0.5">{settings.serviceHours || '—'}</dd>
               </div>
             </dl>
           </div>
@@ -137,32 +138,40 @@ export function GuruPage({ teachers }: { teachers: Teacher[] }) {
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {filtered.map((teacher) => (
-            <article key={teacher.id} className="border border-[#dde6e1] bg-white flex flex-col">
-              <div className="aspect-[3/4] bg-[#f7faf8] border-b border-[#dde6e1] overflow-hidden flex items-center justify-center">
-                <SafeImage
-                  src={teacher.photoUrl}
-                  alt={teacher.fullName}
-                  fallbackLabel={teacher.position}
-                  className="w-full h-full object-contain object-center"
-                />
-              </div>
-              <div className="p-4 flex-1 flex flex-col">
-                <p className="text-xs text-[#0f5132] font-medium mb-1">{teacher.position}</p>
-                <h2 className="font-serif text-base font-semibold text-[#111c16] mb-1">
-                  {teacher.fullName}
-                </h2>
-                <p className="text-xs text-[#4a5d52] mb-2">
-                  {teacher.subjectSpecialty || teacher.education}
-                </p>
-                {teacher.bio && (
-                  <p className="text-xs text-[#4a5d52] leading-relaxed mt-auto">{teacher.bio}</p>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+        {filtered.length === 0 ? (
+          <p className="text-sm text-[#4a5d52] py-12 border border-[#dde6e1] text-center bg-[#f7faf8]">
+            {teachers.length === 0
+              ? 'Belum ada data guru & tenaga kependidikan yang ditampilkan.'
+              : 'Tidak ada data guru atau tenaga kependidikan yang cocok dengan pencarian.'}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {filtered.map((teacher) => (
+              <article key={teacher.id} className="border border-[#dde6e1] bg-white flex flex-col">
+                <div className="aspect-[3/4] bg-[#f7faf8] border-b border-[#dde6e1] overflow-hidden flex items-center justify-center">
+                  <SafeImage
+                    src={teacher.photoUrl}
+                    alt={teacher.fullName}
+                    fallbackLabel={teacher.position}
+                    className="w-full h-full object-contain object-center"
+                  />
+                </div>
+                <div className="p-4 flex-1 flex flex-col">
+                  <p className="text-xs text-[#0f5132] font-medium mb-1">{teacher.position}</p>
+                  <h2 className="font-serif text-base font-semibold text-[#111c16] mb-1">
+                    {teacher.fullName}
+                  </h2>
+                  <p className="text-xs text-[#4a5d52] mb-2">
+                    {teacher.subjectSpecialty || teacher.education}
+                  </p>
+                  {teacher.bio && (
+                    <p className="text-xs text-[#4a5d52] leading-relaxed mt-auto">{teacher.bio}</p>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -309,21 +318,27 @@ export function PrestasiPage() {
         subtitle="Daftar pencapaian akademik, keislaman, literasi, seni, dan ekstrakurikuler peserta didik SD AL MARHAMAH."
       />
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {ACHIEVEMENTS_LIST.map((ach) => (
-            <article key={ach.id} className="bg-white border border-[#dde6e1] p-6">
-              <p className="text-xs text-[#4a5d52] mb-2">
-                {ach.category} · {ach.level} ·{' '}
-                <span className="font-mono tabular-nums text-[#0f5132]">{ach.year}</span>
-              </p>
-              <h2 className="font-serif text-lg font-semibold text-[#111c16] mb-1.5">
-                {ach.title}
-              </h2>
-              <p className="text-sm font-medium text-[#0f5132] mb-2">{ach.studentOrTeam}</p>
-              <p className="text-xs text-[#4a5d52] leading-relaxed">{ach.description}</p>
-            </article>
-          ))}
-        </div>
+        {ACHIEVEMENTS_LIST.length === 0 ? (
+          <p className="text-sm text-[#4a5d52] py-12 border border-[#dde6e1] text-center bg-[#f7faf8]">
+            Belum ada data prestasi yang ditampilkan saat ini.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {ACHIEVEMENTS_LIST.map((ach) => (
+              <article key={ach.id} className="bg-white border border-[#dde6e1] p-6">
+                <p className="text-xs text-[#4a5d52] mb-2">
+                  {ach.category} · {ach.level} ·{' '}
+                  <span className="font-mono tabular-nums text-[#0f5132]">{ach.year}</span>
+                </p>
+                <h2 className="font-serif text-lg font-semibold text-[#111c16] mb-1.5">
+                  {ach.title}
+                </h2>
+                <p className="text-sm font-medium text-[#0f5132] mb-2">{ach.studentOrTeam}</p>
+                <p className="text-xs text-[#4a5d52] leading-relaxed">{ach.description}</p>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -372,21 +387,27 @@ export function GaleriPage({ albums, galleryItems }: { albums: Album[]; galleryI
           ))}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {visibleItems.map((item) => (
-            <figure key={item.id} className="bg-white border border-[#dde6e1] overflow-hidden">
-              <div className="aspect-[4/3] bg-[#e9f2ed] overflow-hidden">
-                <SafeImage src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
-              </div>
-              <figcaption className="p-4">
-                <h2 className="font-serif text-base font-semibold text-[#111c16] mb-1">
-                  {item.title}
-                </h2>
-                {item.caption && <p className="text-xs text-[#4a5d52]">{item.caption}</p>}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        {visibleItems.length === 0 ? (
+          <p className="text-sm text-[#4a5d52] py-12 border border-[#dde6e1] text-center bg-[#f7faf8]">
+            Belum ada dokumentasi galeri yang ditampilkan.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {visibleItems.map((item) => (
+              <figure key={item.id} className="bg-white border border-[#dde6e1] overflow-hidden">
+                <div className="aspect-[4/3] bg-[#e9f2ed] overflow-hidden">
+                  <SafeImage src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
+                </div>
+                <figcaption className="p-4">
+                  <h2 className="font-serif text-base font-semibold text-[#111c16] mb-1">
+                    {item.title}
+                  </h2>
+                  {item.caption && <p className="text-xs text-[#4a5d52]">{item.caption}</p>}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -528,39 +549,47 @@ export function PerpustakaanPage({ books }: { books: Book[] }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((book) => (
-            <article key={book.id} className="border border-[#dde6e1] bg-white flex flex-col">
-              <div className="aspect-[16/9] bg-[#e9f2ed] overflow-hidden">
-                <SafeImage
-                  src={book.coverUrl || SCHOOL_IMAGES.library}
-                  alt={book.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="p-5 flex-1 flex flex-col">
-                <p className="text-xs text-[#4a5d52] mb-1.5">
-                  {book.category} {book.year ? `· ${book.year}` : ''}
-                </p>
-                <h2 className="font-serif text-lg font-semibold text-[#111c16] leading-snug mb-1">
-                  {book.title}
-                </h2>
-                <p className="text-xs font-medium text-[#0f5132] mb-2">{book.author}</p>
-                <p className="text-xs text-[#4a5d52] leading-relaxed mb-4 flex-1">
-                  {book.summary}
-                </p>
-                {book.externalUrl && (
-                  <ResourceLinkButton
-                    url={book.externalUrl}
-                    externalLabel="Buka Tautan Bacaan"
-                    downloadLabel="Unduh Berkas Buku"
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0f5132] hover:underline"
+        {filtered.length === 0 ? (
+          <p className="text-sm text-[#4a5d52] py-12 border border-[#dde6e1] text-center bg-[#f7faf8]">
+            {books.length === 0
+              ? 'Belum ada koleksi buku perpustakaan digital yang ditambahkan.'
+              : 'Tidak ada buku yang cocok dengan pencarian atau kategori ini.'}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filtered.map((book) => (
+              <article key={book.id} className="border border-[#dde6e1] bg-white flex flex-col">
+                <div className="aspect-[16/9] bg-[#e9f2ed] overflow-hidden">
+                  <SafeImage
+                    src={book.coverUrl || SCHOOL_IMAGES.library}
+                    alt={book.title}
+                    className="w-full h-full object-cover"
                   />
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+                </div>
+                <div className="p-5 flex-1 flex flex-col">
+                  <p className="text-xs text-[#4a5d52] mb-1.5">
+                    {book.category} {book.year ? `· ${book.year}` : ''}
+                  </p>
+                  <h2 className="font-serif text-lg font-semibold text-[#111c16] leading-snug mb-1">
+                    {book.title}
+                  </h2>
+                  <p className="text-xs font-medium text-[#0f5132] mb-2">{book.author}</p>
+                  <p className="text-xs text-[#4a5d52] leading-relaxed mb-4 flex-1">
+                    {book.summary}
+                  </p>
+                  {book.externalUrl && (
+                    <ResourceLinkButton
+                      url={book.externalUrl}
+                      externalLabel="Buka Tautan Bacaan"
+                      downloadLabel="Unduh Berkas Buku"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0f5132] hover:underline"
+                    />
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
